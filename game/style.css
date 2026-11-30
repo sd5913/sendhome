@@ -25,3 +25,6 @@ select{font:inherit;padding:8px;border:1px solid #cbd8cf;border-radius:8px;backg
 
 html[lang="en"] .message::before{content:'Hint'}
 #lang{white-space:nowrap;min-width:58px}
+.fs-lang{display:none;position:absolute;top:10px;right:116px;z-index:6;min-width:58px;background:#0b2b38cc;color:#fff;border-color:#ffffff66;box-shadow:0 4px 12px #00000055}
+.stage:fullscreen .fs-lang{display:block}
+.stage:-webkit-full-screen .fs-lang{display:block}

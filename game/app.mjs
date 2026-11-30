@@ -269,13 +269,16 @@ function applyLanguage(){
   document.getElementById('subtitle').textContent=levelText(LEVEL,'subtitle');
   document.getElementById('level-help').textContent=levelText(LEVEL,'help');
   document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
-  const langButton=document.getElementById('lang');
-  langButton.textContent=getLang()==='en'?'中文':'EN';
-  langButton.setAttribute('aria-pressed',String(getLang()==='en'));
+  const langLabel=getLang()==='en'?'中文':'EN';
+  for(const button of [document.getElementById('lang'),document.getElementById('lang-fullscreen')]){
+    button.textContent=langLabel;button.setAttribute('aria-pressed',String(getLang()==='en'));
+  }
   rebuildPicker();rebuildFishList();updateNextText();updateSound();syncFullscreen();
   document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
 }
-document.getElementById('lang').onclick=()=>{setLang(getLang()==='en'?'zh':'en');applyLanguage();};
+const toggleLanguage=()=>{setLang(getLang()==='en'?'zh':'en');applyLanguage();};
+document.getElementById('lang').onclick=toggleLanguage;
+document.getElementById('lang-fullscreen').onclick=toggleLanguage;
 applyLanguage();
 function frame(t){
   const dt=last?Math.min((t-last)/1000,0.1):0;last=t;
