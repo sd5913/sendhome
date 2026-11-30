@@ -1,4 +1,5 @@
-import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-1';
+import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-2';
+import {cropSquare,snapshotSource,squareCropRect,createPhotoSkin} from './avatar.mjs?v=avatar-4';
 import { TILE, SPECS, createState, step, loadInfo, fishAt } from './engine.mjs?v=shared-1';
 // One colour per mechanism family: its trigger (key or plate) and its door share it.
 const MECH={key:'#d9a13b',plate:'#4f9e74',break:'#c05a4a'};
@@ -35,6 +36,13 @@ async function start() {
     art.door=await loadImage('art/door_open.png');
     for(const id of ['A','B','C'])for(const action of ['idle','run','jump'])art.fish[`${id}/${action}`]=await loadImage(`art/fish_${id}_${action}.png`);
   }catch(error){console.warn(error.message,'— 使用白模绘制');}
+  const defaultFish={...art.fish};
+  let savedSkin=null;
+  try{savedSkin=JSON.parse(sessionStorage.getItem('sendhome-avatar-skin')||'null');}catch{}
+  if(savedSkin&&Number.isInteger(savedSkin.role)&&savedSkin.role>=0&&savedSkin.role<3&&savedSkin.images){
+    try{for(const action of ['idle','run','jump'])art.fish[`${'ABC'[savedSkin.role]}/${action}`]=await loadImage(savedSkin.images[action]);}
+    catch(error){console.warn('无法载入本次会话的自定义外观',error);savedSkin=null;try{sessionStorage.removeItem('sendhome-avatar-skin');}catch{}}
+  }
   try{art.background=await loadImage('art/background-underwater-24f80eec63d1.png');}catch(error){console.warn(error.message);}
   document.title='送小鱼回家 · '+LEVEL.title;
   document.getElementById('title').textContent=LEVEL.title;
@@ -46,6 +54,82 @@ async function start() {
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 canvas.width=Math.min(1152,LEVEL.width);canvas.height=Math.min(792,LEVEL.height);
 let state=createState(LEVEL), last=0, accumulator=0, jump=false, resetStart=null;
+state.paused=true; // The opening avatar prompt is the game's start screen.
+if(savedSkin)state.selected=savedSkin.role;
+const avatarDialog=document.getElementById('avatar-setup');
+const avatarVideo=document.getElementById('avatar-video');
+const avatarPhoto=document.getElementById('avatar-photo');
+const avatarPlaceholder=document.getElementById('avatar-placeholder');
+const avatarStatus=document.getElementById('avatar-status');
+const avatarRole=document.getElementById('avatar-role');
+const avatarApply=document.getElementById('avatar-apply');
+const avatarClear=document.getElementById('avatar-clear');
+let avatarStream=null, photoSource=null, portraitCanvas=null, cropZoom=1, cropX=0, cropY=0, cropDrag=null;
+const stopAvatarCamera=()=>{avatarStream?.getTracks().forEach(track=>track.stop());avatarStream=null;avatarVideo.srcObject=null;avatarVideo.hidden=true;};
+const showPortrait=source=>{photoSource=snapshotSource(source);avatarPhoto.src=photoSource.toDataURL('image/jpeg',0.9);cropZoom=1;cropX=0;cropY=0;updatePortraitCrop();avatarPhoto.hidden=false;avatarVideo.hidden=true;avatarPlaceholder.hidden=true;avatarApply.disabled=false;avatarStatus.textContent='拖动照片调整取景，滚轮或滑杆缩放；圆框外部分会裁掉。';requestAnimationFrame(updatePortraitCrop);};
+const updatePortraitCrop=()=>{
+  if(!photoSource)return;
+  portraitCanvas=cropSquare(photoSource,256,document,cropZoom,cropX,cropY);
+  const {x,y,side}=squareCropRect(photoSource.width,photoSource.height,cropZoom,cropX,cropY);
+  const frame=document.getElementById('avatar-crop-frame');
+  const guide=document.getElementById('avatar-crop-guide');
+  guide.hidden=false;
+  const frameRect=frame.getBoundingClientRect(), guideRect=guide.getBoundingClientRect();
+  const scale=guideRect.width/side;
+  avatarPhoto.style.width=`${photoSource.width*scale}px`;
+  avatarPhoto.style.height=`${photoSource.height*scale}px`;
+  avatarPhoto.style.left=`${guideRect.left-frameRect.left-x*scale}px`;
+  avatarPhoto.style.top=`${guideRect.top-frameRect.top-y*scale}px`;
+  document.getElementById('avatar-zoom').value=String(cropZoom);
+};
+const adjustCropByPixels=(dx,dy)=>{
+  if(!photoSource)return;
+  const {side}=squareCropRect(photoSource.width,photoSource.height,cropZoom,cropX,cropY);
+  const guide=document.getElementById('avatar-crop-guide').getBoundingClientRect();
+  const scale=guide.width/side;
+  const maxX=(photoSource.width-side)/2, maxY=(photoSource.height-side)/2;
+  if(maxX>0)cropX=Math.max(-1,Math.min(1,cropX-dx/scale/maxX));
+  if(maxY>0)cropY=Math.max(-1,Math.min(1,cropY-dy/scale/maxY));
+  updatePortraitCrop();
+};
+const closeAvatarDialog=()=>{stopAvatarCamera();if(avatarDialog.open)avatarDialog.close();};
+const openAvatarDialog=()=>{state.paused=true;const role=savedSkin?.role??state.selected;avatarRole.value=String(role);avatarClear.hidden=!savedSkin;avatarApply.disabled=!portraitCanvas;if(savedSkin?.role===role){avatarStatus.textContent='本次会话的自定义皮肤仍在使用；重新拍照可替换。';}else{avatarStatus.textContent='照片只在本机浏览器处理，不会上传。';}avatarDialog.showModal();if(photoSource)requestAnimationFrame(updatePortraitCrop);};
+if(savedSkin){avatarClear.hidden=false;avatarStatus.textContent='已恢复本次会话里的自定义外观。';}
+document.getElementById('avatar-camera').onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia){avatarStatus.textContent='当前环境无法打开摄像头。请使用 HTTPS/localhost，或选择照片。';return;}
+  try{stopAvatarCamera();avatarStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});avatarVideo.srcObject=avatarStream;avatarVideo.hidden=false;avatarPhoto.hidden=true;avatarPlaceholder.hidden=true;await avatarVideo.play();document.getElementById('avatar-capture').disabled=false;avatarStatus.textContent='镜头已开启。调整好位置后拍照；照片不会上传。';}
+  catch(error){avatarStatus.textContent=error.name==='NotAllowedError'?'没有获得摄像头权限。你可以选择照片或跳过。':'摄像头不可用，请检查权限，或改为选择照片。';}
+};
+document.getElementById('avatar-capture').onclick=()=>{try{showPortrait(avatarVideo);stopAvatarCamera();document.getElementById('avatar-capture').disabled=true;}catch(error){avatarStatus.textContent=error.message;}};
+document.getElementById('avatar-upload').onclick=()=>document.getElementById('avatar-file').click();
+const cropFrame=document.getElementById('avatar-crop-frame');
+cropFrame.addEventListener('pointerdown',event=>{if(!photoSource||event.target===document.getElementById('avatar-crop-guide'))return;event.preventDefault();cropDrag={x:event.clientX,y:event.clientY};cropFrame.setPointerCapture(event.pointerId);});
+cropFrame.addEventListener('pointermove',event=>{if(!cropDrag||!photoSource)return;const dx=event.clientX-cropDrag.x,dy=event.clientY-cropDrag.y;cropDrag={x:event.clientX,y:event.clientY};adjustCropByPixels(dx,dy);});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])cropFrame.addEventListener(type,()=>{cropDrag=null;});
+cropFrame.addEventListener('wheel',event=>{if(!photoSource)return;event.preventDefault();cropZoom=Math.max(1,Math.min(3,cropZoom*(event.deltaY<0?1.1:0.9)));updatePortraitCrop();},{passive:false});
+document.getElementById('avatar-zoom').oninput=event=>{cropZoom=Number(event.target.value);cropX=0;cropY=0;updatePortraitCrop();};
+document.getElementById('avatar-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{const image=await createImageBitmap(file);showPortrait(image);image.close?.();}catch(error){avatarStatus.textContent='这张图片无法读取，请换一张照片。';}finally{event.target.value='';}};
+document.getElementById('avatar-apply').onclick=()=>{
+  if(!portraitCanvas)return;
+  try{
+    const role=Number(avatarRole.value), fishId='ABC'[role], images={};
+    for(const action of ['idle','run','jump']){
+      const base=defaultFish[`${fishId}/${action}`];
+      if(!base)throw new Error('角色素材尚未加载完成');
+      const skin=createPhotoSkin(base,portraitCanvas);
+      images[action]=skin.toDataURL('image/png');
+      art.fish[`${fishId}/${action}`]=skin;
+    }
+    savedSkin={role,images};sessionStorage.setItem('sendhome-avatar-skin',JSON.stringify(savedSkin));
+    avatarClear.hidden=false;avatarStatus.textContent='外观已应用：照片只生成了本机的皮肤，没有上传到 AI 服务。';
+    closeAvatarDialog();state.paused=false;state.selected=role;
+  }catch(error){avatarStatus.textContent='生成失败：'+error.message;}
+};
+document.getElementById('avatar-skip').onclick=()=>{closeAvatarDialog();state.paused=false;};
+document.getElementById('avatar-open').onclick=openAvatarDialog;
+document.getElementById('avatar-clear').onclick=()=>{try{sessionStorage.removeItem('sendhome-avatar-skin');}catch{}savedSkin=null;photoSource=null;portraitCanvas=null;avatarPhoto.src='';avatarClear.hidden=true;avatarPhoto.hidden=true;avatarPlaceholder.hidden=false;avatarApply.disabled=true;document.getElementById('avatar-crop-guide').hidden=true;for(const id of ['A','B','C'])for(const action of ['idle','run','jump'])art.fish[`${id}/${action}`]=defaultFish[`${id}/${action}`];avatarStatus.textContent='已删除本次会话中的自定义外观；游戏会使用原版角色。';};
+avatarDialog.addEventListener('cancel',event=>{event.preventDefault();closeAvatarDialog();state.paused=false;});
+openAvatarDialog();
 // ?select=2 opens the level with fish C already active; ?cam=450 pans the view;
 // both only exist to make screenshots of a level easy during reviews.
 const params=new URLSearchParams(location.search);
@@ -65,6 +149,7 @@ document.getElementById('reset').onclick=reset;
 document.getElementById('pause').onclick=()=>{state.paused=!state.paused;jump=false;};
 const controls=['KeyA','KeyD','KeyW','ArrowLeft','ArrowRight','ArrowUp','Space','Tab','Escape','KeyR','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
+  if(avatarDialog.open)return;
   if(!controls.includes(e.code))return;
   // Keep native activation and focus navigation when an HTML button has focus.
   if(e.target.closest?.('button') && ['Space','Tab'].includes(e.code))return;

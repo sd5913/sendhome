@@ -219,10 +219,10 @@ test('jump height drops sharply when carrying a heavier rider',()=>{
 test('deployment packages exactly one engine and app for every level',()=>{
  const dir=mkdtempSync(join(tmpdir(),'sendhome-shared-'));
  const output=join(dir,'site');const result=spawnSync('python3',['scripts/build_site.py',output],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
- const files=readdirSync(join(output,'game'));assert.equal(files.filter(f=>/^engine\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^app\..*\.mjs$/.test(f)).length,1);
+ const files=readdirSync(join(output,'game'));assert.equal(files.filter(f=>/^engine\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^app\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^avatar\..*\.mjs$/.test(f)).length,1);
  assert.deepEqual(readdirSync(join(output,'level-1')),['index.html']);assert.deepEqual(readdirSync(join(output,'game-whitebox')),['index.html']);
  const html=readFileSync(join(output,'game/index.html'),'utf8');assert.match(html,/app\.[0-9a-f]+\.mjs/);
- const app=readFileSync(join(output,'game',files.find(f=>f.startsWith('app.'))),'utf8');assert.match(app,/engine\.[0-9a-f]+\.mjs/);
+ const app=readFileSync(join(output,'game',files.find(f=>f.startsWith('app.'))),'utf8');assert.match(app,/engine\.[0-9a-f]+\.mjs/);assert.match(app,/avatar\.[0-9a-f]+\.mjs/);
  const art=readdirSync(join(output,'game','art'));
  assert.equal(art.filter(f=>/^fish_[ABC]_(idle|run|jump)\.png$/.test(f)).length,9);
  assert.deepEqual(art.filter(f=>/^bg_/.test(f)).sort(),['bg_far.png','bg_mid.png','bg_near.png']);
