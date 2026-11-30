@@ -26,6 +26,7 @@ async function start() {
   };
   if(stage.requestFullscreen||stage.webkitRequestFullscreen){
     fullscreenButton.onclick=toggleFullscreen;
+    document.getElementById('exit-fullscreen').onclick=()=>{const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)exit.call(document);};
     document.addEventListener('fullscreenchange',syncFullscreen);
     document.addEventListener('webkitfullscreenchange',syncFullscreen);
     syncFullscreen();
