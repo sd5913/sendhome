@@ -1,4 +1,4 @@
-# sendhome · 送小鱼回家
+﻿# sendhome · 送小鱼回家
 
 [中文](#中文) · [English](#english)
 
@@ -35,6 +35,7 @@
 | 切换控制的鱼 | `1` / `2` / `3`、`Tab`，或直接点击画面里的小鱼 |
 | 冲刺（撞门） | `Shift` |
 | 暂停 / 重置 | `Esc` / 长按 `R` |
+| 全屏 | 右上角「全屏」按钮（`Esc` 退出全屏） |
 
 三条鱼的属性是全局规则：A `1×1` 格、重 1、速 2；B `2×1` 格、重 2、速 1.5；C `2×2` 格、重 4、速 1。站在伙伴背上会随它移动，但负重会同时降低移动、推动和跳跃能力。
 
@@ -106,7 +107,7 @@ Three fish with different sizes, weights and speeds must work together through a
 
 ### Controls
 
-`A`/`D` or arrows to move · `W`/`Space`/`↑` to jump · `1`/`2`/`3`, `Tab`, or click a fish to switch · `Shift` to dash · `Esc` to pause · hold `R` to reset.
+`A`/`D` or arrows to move · `W`/`Space`/`↑` to jump · `1`/`2`/`3`, `Tab`, or click a fish to switch · `Shift` to dash · `Esc` to pause · hold `R` to reset · the 全屏 button toggles fullscreen (Esc exits).
 
 ### Architecture
 

@@ -10,6 +10,26 @@ async function start() {
   window.addEventListener('pointerdown',()=>audio.unlock(),{capture:true});
   window.addEventListener('keydown',()=>audio.unlock(),{capture:true});
   window.addEventListener('blur',()=>audio.silence());
+  // Fullscreen toggle for the game stage; the rest of the page stays as is.
+  const stage=document.querySelector('.stage');
+  const fullscreenButton=document.getElementById('fullscreen');
+  const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
+  const syncFullscreen=()=>{const on=!!fullscreenElement();fullscreenButton.textContent=on?'退出全屏':'全屏';fullscreenButton.setAttribute('aria-pressed',String(on));};
+  const toggleFullscreen=()=>{
+    if(fullscreenElement()){
+      const exit=document.exitFullscreen||document.webkitExitFullscreen;
+      if(exit)exit.call(document);
+      return;
+    }
+    const request=stage.requestFullscreen||stage.webkitRequestFullscreen;
+    if(request)Promise.resolve(request.call(stage)).catch(()=>{});
+  };
+  if(stage.requestFullscreen||stage.webkitRequestFullscreen){
+    fullscreenButton.onclick=toggleFullscreen;
+    document.addEventListener('fullscreenchange',syncFullscreen);
+    document.addEventListener('webkitfullscreenchange',syncFullscreen);
+    syncFullscreen();
+  }else{fullscreenButton.hidden=true;}
   const catalogResponse=await fetch('../levels/index.json',{cache:'no-cache'});
   if(!catalogResponse.ok)throw Error('无法读取关卡目录');
   const catalog=await catalogResponse.json();

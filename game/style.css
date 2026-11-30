@@ -9,3 +9,10 @@ select{font:inherit;padding:8px;border:1px solid #cbd8cf;border-radius:8px;backg
 .done-overlay button{pointer-events:auto;padding:12px 24px;border-radius:10px;border:1px solid #2f6b4d;background:#4f9e74;color:#fff;font-size:15px;font-weight:600;box-shadow:0 8px 20px #123a4a44}
 .done-overlay button:hover{background:#3f8f66}
 .done-note{color:#fff;font-size:13px;text-shadow:0 1px 4px #123a4acc}
+.header-tools{display:flex;align-items:center;gap:10px}
+.stage:fullscreen{background:#08222f;border:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.stage:fullscreen .canvas-box{width:100%;display:flex;justify-content:center}
+.stage:fullscreen canvas{width:auto;height:auto;max-width:100vw;max-height:calc(100vh - 110px)}
+.stage:fullscreen .legend,.stage:fullscreen .touch,.stage:fullscreen .message{width:100%}
+.stage:-webkit-full-screen{background:#08222f;border:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.stage:-webkit-full-screen canvas{width:auto;height:auto;max-width:100vw;max-height:calc(100vh - 110px)}
