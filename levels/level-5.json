@@ -6,16 +6,60 @@
   "width": 1152,
   "height": 792,
   "spawns": [
-    { "x": 340, "y": 612 },
-    { "x": 420, "y": 612 },
-    { "x": 560, "y": 648 }
+    {
+      "x": 340,
+      "y": 612
+    },
+    {
+      "x": 420,
+      "y": 612
+    },
+    {
+      "x": 560,
+      "y": 648
+    }
   ],
   "platforms": [
-    { "x": 36, "y": 0, "width": 36, "height": 792, "label": "左墙" },
-    { "x": 1080, "y": 0, "width": 36, "height": 792, "label": "右墙" },
-    { "x": 72, "y": 720, "width": 216, "height": 72, "label": "地面" },
-    { "x": 288, "y": 648, "width": 252, "height": 144, "label": "石台" },
-    { "x": 540, "y": 720, "width": 540, "height": 72, "label": "地面" }
+    {
+      "x": 36,
+      "y": 0,
+      "width": 36,
+      "height": 792,
+      "label": "左墙",
+      "label_en": "Left wall"
+    },
+    {
+      "x": 1080,
+      "y": 0,
+      "width": 36,
+      "height": 792,
+      "label": "右墙",
+      "label_en": "Right wall"
+    },
+    {
+      "x": 72,
+      "y": 720,
+      "width": 216,
+      "height": 72,
+      "label": "地面",
+      "label_en": "Ground"
+    },
+    {
+      "x": 288,
+      "y": 648,
+      "width": 252,
+      "height": 144,
+      "label": "石台",
+      "label_en": "Stone ledge"
+    },
+    {
+      "x": 540,
+      "y": 720,
+      "width": 540,
+      "height": 72,
+      "label": "地面",
+      "label_en": "Ground"
+    }
   ],
   "goal": {
     "x": 960,
@@ -55,7 +99,20 @@
   ],
   "currents": [],
   "labels": [
-    { "x": 84, "y": 120, "text": "LV 5" },
-    { "x": 300, "y": 560, "text": "B 走到 C 背上，A 再跳上去" }
-  ]
+    {
+      "x": 84,
+      "y": 120,
+      "text": "LV 5",
+      "text_en": "LV 5"
+    },
+    {
+      "x": 300,
+      "y": 560,
+      "text": "B 走到 C 背上，A 再跳上去",
+      "text_en": "B onto C, then A on top"
+    }
+  ],
+  "title_en": "Lesson 5 · Tower of Fish",
+  "subtitle_en": "The key hangs from a balloon that drifts up and down. Stack all three fish so the top one, A, can jump when the balloon dips low.",
+  "help_en": "First walk B from the stone ledge onto C's back, then hop A onto B. When the balloon reaches the lowest point of its figure-8, switch to A and jump straight up to grab the key. The key door opens and all three head to the checkpoint."
 }

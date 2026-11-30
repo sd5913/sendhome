@@ -25,35 +25,40 @@
       "y": 576,
       "width": 2860,
       "height": 216,
-      "label": "地面"
+      "label": "地面",
+      "label_en": "Ground"
     },
     {
       "x": 430,
       "y": 471,
       "width": 130,
       "height": 18,
-      "label": "平台"
+      "label": "平台",
+      "label_en": "Platform"
     },
     {
       "x": 965,
       "y": 486,
       "width": 130,
       "height": 18,
-      "label": "平台"
+      "label": "平台",
+      "label_en": "Platform"
     },
     {
       "x": 1450,
       "y": 471,
       "width": 150,
       "height": 18,
-      "label": "平台"
+      "label": "平台",
+      "label_en": "Platform"
     },
     {
       "x": 2055,
       "y": 486,
       "width": 150,
       "height": 18,
-      "label": "平台"
+      "label": "平台",
+      "label_en": "Platform"
     }
   ],
   "goal": {
@@ -126,27 +131,35 @@
     {
       "x": 70,
       "y": 108,
-      "text": "机关测试场"
+      "text": "机关测试场",
+      "text_en": "Sandbox"
     },
     {
       "x": 335,
       "y": 420,
-      "text": "推箱"
+      "text": "推箱",
+      "text_en": "Push"
     },
     {
       "x": 690,
       "y": 420,
-      "text": "压板"
+      "text": "压板",
+      "text_en": "Plate"
     },
     {
       "x": 1130,
       "y": 420,
-      "text": "钥匙"
+      "text": "钥匙",
+      "text_en": "Key"
     },
     {
       "x": 1905,
       "y": 420,
-      "text": "冲刺撞门"
+      "text": "冲刺撞门",
+      "text_en": "Dash"
     }
-  ]
+  ],
+  "title_en": "Mechanics Sandbox",
+  "subtitle_en": "Crates, pressure plates, keys and break doors, using the same rules as the game.",
+  "help_en": "B or C can push the crate; the plate needs weight 4 and riders count. The key unlocks its door. Dash with Shift (or the dash button) to break the break door."
 }

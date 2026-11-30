@@ -7,56 +7,64 @@
       "y": 576,
       "width": 396,
       "height": 36,
-      "label": "起点平台"
+      "label": "起点平台",
+      "label_en": "Start platform"
     },
     {
       "x": 468,
       "y": 576,
       "width": 36,
       "height": 108,
-      "label": "下行阶梯"
+      "label": "下行阶梯",
+      "label_en": "Lower steps"
     },
     {
       "x": 504,
       "y": 612,
       "width": 72,
       "height": 72,
-      "label": "下行阶梯"
+      "label": "下行阶梯",
+      "label_en": "Lower steps"
     },
     {
       "x": 576,
       "y": 648,
       "width": 72,
       "height": 36,
-      "label": "下行阶梯"
+      "label": "下行阶梯",
+      "label_en": "Lower steps"
     },
     {
       "x": 468,
       "y": 684,
       "width": 576,
       "height": 36,
-      "label": "下层回落平台"
+      "label": "下层回落平台",
+      "label_en": "Lower return ledge"
     },
     {
       "x": 432,
       "y": 468,
       "width": 144,
       "height": 36,
-      "label": "第一跳台"
+      "label": "第一跳台",
+      "label_en": "Ledge 1"
     },
     {
       "x": 684,
       "y": 432,
       "width": 144,
       "height": 36,
-      "label": "第二跳台"
+      "label": "第二跳台",
+      "label_en": "Ledge 2"
     },
     {
       "x": 936,
       "y": 468,
       "width": 180,
       "height": 36,
-      "label": "终点平台"
+      "label": "终点平台",
+      "label_en": "Checkpoint platform"
     }
   ],
   "goal": {
@@ -91,17 +99,23 @@
     {
       "x": 72,
       "y": 108,
-      "text": "LV 1"
+      "text": "LV 1",
+      "text_en": "LV 1"
     },
     {
       "x": 432,
       "y": 396,
-      "text": "第一跳台"
+      "text": "第一跳台",
+      "text_en": "Ledge 1"
     },
     {
       "x": 684,
       "y": 360,
-      "text": "第二跳台"
+      "text": "第二跳台",
+      "text_en": "Ledge 2"
     }
-  ]
+  ],
+  "title_en": "Lesson 1 · Start Together",
+  "subtitle_en": "Move, jump, switch fish. Bring all three to the checkpoint on the right.",
+  "help_en": "Jump up the two ledges in order, then reach the checkpoint on the right. The lower level leads back left. Fish cannot pass through each other; riders follow their carrier, and the heavier the load, the slower the carrier."
 }

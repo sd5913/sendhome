@@ -25,42 +25,48 @@
       "y": 576,
       "width": 972,
       "height": 72,
-      "label": "地面"
+      "label": "地面",
+      "label_en": "Ground"
     },
     {
       "x": 360,
       "y": 468,
       "width": 36,
       "height": 108,
-      "label": "柱子"
+      "label": "柱子",
+      "label_en": "Pillar"
     },
     {
       "x": 540,
       "y": 324,
       "width": 36,
       "height": 180,
-      "label": "房间墙"
+      "label": "房间墙",
+      "label_en": "Room wall"
     },
     {
       "x": 540,
       "y": 216,
       "width": 36,
       "height": 108,
-      "label": "房间墙"
+      "label": "房间墙",
+      "label_en": "Room wall"
     },
     {
       "x": 540,
       "y": 324,
       "width": 288,
       "height": 36,
-      "label": "房间地板"
+      "label": "房间地板",
+      "label_en": "Room floor"
     },
     {
       "x": 540,
       "y": 180,
       "width": 288,
       "height": 36,
-      "label": "房顶"
+      "label": "房顶",
+      "label_en": "Roof"
     }
   ],
   "goal": {
@@ -114,12 +120,17 @@
     {
       "x": 36,
       "y": 120,
-      "text": "LV 2"
+      "text": "LV 2",
+      "text_en": "LV 2"
     },
     {
       "x": 600,
       "y": 156,
-      "text": "房间"
+      "text": "房间",
+      "text_en": "Room"
     }
-  ]
+  ],
+  "title_en": "Lesson 2 · Key & Weight",
+  "subtitle_en": "One fish is locked in a room. Get the key, open the ground door, then weigh down the plate with two fish to free it.",
+  "help_en": "The key on the ground opens the green key door. The plate needs weight 3: A alone weighs 1 and cannot press it; B carrying A, or A and B together, is enough. The plate opens the room door so the fish inside can come out. Then all three meet at the checkpoint on the right."
 }

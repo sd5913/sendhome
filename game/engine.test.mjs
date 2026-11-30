@@ -171,6 +171,15 @@ test('level 5 the stone ledge lets B walk straight onto C',()=>{
  assert.equal(b.support,'鱼 C');
  assert.ok(Math.abs(b.y+b.height-c.y)<0.1,`B did not settle on C: ${b.y}`);
 });
+test('every catalog level ships English copy and labels',()=>{
+ for(const entry of read('index')){
+  assert.ok(entry.title_en,`${entry.id} catalog title_en missing`);
+  const level=read(entry.id);
+  assert.ok(level.title_en&&level.subtitle_en&&level.help_en,`${entry.id} English copy missing`);
+  for(const label of level.labels||[])assert.ok(label.text_en,`${entry.id} label ${label.text} text_en missing`);
+  for(const platform of level.platforms||[])if(platform.label)assert.ok(platform.label_en,`${entry.id} platform ${platform.label} label_en missing`);
+ }
+});
 test('invalid door links are rejected at level load',()=>{
  const l=read('mechanics-test');l.doors[0].plateId='missing';assert.throws(()=>createState(l),/Missing plate/);
 });
@@ -251,7 +260,7 @@ test('deployment packages exactly one engine and app for every level',()=>{
  const files=readdirSync(join(output,'game'));assert.equal(files.filter(f=>/^engine\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^app\..*\.mjs$/.test(f)).length,1);
  assert.deepEqual(readdirSync(join(output,'level-1')),['index.html']);assert.deepEqual(readdirSync(join(output,'game-whitebox')),['index.html']);
  const html=readFileSync(join(output,'game/index.html'),'utf8');assert.match(html,/app\.[0-9a-f]+\.mjs/);
- const app=readFileSync(join(output,'game',files.find(f=>f.startsWith('app.'))),'utf8');assert.match(app,/engine\.[0-9a-f]+\.mjs/);
+ const app=readFileSync(join(output,'game',files.find(f=>f.startsWith('app.'))),'utf8');assert.match(app,/engine\.[0-9a-f]+\.mjs/);assert.match(app,/i18n\.[0-9a-f]+\.mjs/);assert.equal(files.filter(f=>/^i18n\..*\.mjs$/.test(f)).length,1);
  const art=readdirSync(join(output,'game','art'));
  assert.equal(art.filter(f=>/^fish_[ABC]_(idle|run|jump)\.png$/.test(f)).length,9);
  assert.deepEqual(art.filter(f=>/^bg_/.test(f)).sort(),['bg_far.png','bg_mid.png','bg_near.png']);

@@ -25,56 +25,64 @@
       "y": 144,
       "width": 288,
       "height": 72,
-      "label": "房顶"
+      "label": "房顶",
+      "label_en": "Roof"
     },
     {
       "x": 72,
       "y": 144,
       "width": 72,
       "height": 252,
-      "label": "房间墙"
+      "label": "房间墙",
+      "label_en": "Room wall"
     },
     {
       "x": 72,
       "y": 360,
       "width": 540,
       "height": 36,
-      "label": "房间地板"
+      "label": "房间地板",
+      "label_en": "Room floor"
     },
     {
       "x": 324,
       "y": 180,
       "width": 36,
       "height": 72,
-      "label": "房间墙"
+      "label": "房间墙",
+      "label_en": "Room wall"
     },
     {
       "x": 576,
       "y": 396,
       "width": 36,
       "height": 216,
-      "label": "柱子"
+      "label": "柱子",
+      "label_en": "Pillar"
     },
     {
       "x": 396,
       "y": 684,
       "width": 324,
       "height": 108,
-      "label": "平台"
+      "label": "平台",
+      "label_en": "Platform"
     },
     {
       "x": 720,
       "y": 720,
       "width": 684,
       "height": 72,
-      "label": "地面"
+      "label": "地面",
+      "label_en": "Ground"
     },
     {
       "x": 972,
       "y": 576,
       "width": 36,
       "height": 144,
-      "label": "矮墙"
+      "label": "矮墙",
+      "label_en": "Low wall"
     }
   ],
   "goal": {
@@ -130,12 +138,17 @@
     {
       "x": 72,
       "y": 120,
-      "text": "LV 3"
+      "text": "LV 3",
+      "text_en": "LV 3"
     },
     {
       "x": 152,
       "y": 250,
-      "text": "Shift 冲刺撞门"
+      "text": "Shift 冲刺撞门",
+      "text_en": "Shift to dash"
     }
-  ]
+  ],
+  "title_en": "Lesson 3 · Break & Split",
+  "subtitle_en": "The three fish start apart: one locked in the stone room, one on a platform, one on the ground at the right. Use each one's strength to meet at the checkpoint.",
+  "help_en": "The fish in the stone room can only get out by dashing through the yellow door. The fish on the platform is blocked by a plate door: the right-hand fish must push the crate onto the plate. The low wall is too tall to jump; the right-hand fish must first jump onto the crate, then over the wall to the checkpoint side."
 }

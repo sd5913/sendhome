@@ -1,11 +1,12 @@
 import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-1';
 import { TILE, SPECS, createState, step, loadInfo, fishAt } from './engine.mjs?v=shared-1';
+import {getLang,setLang,t,applyStatic,levelText,catalogTitle,labelText,fishName,fishMeta,supportText,translateMessage} from './i18n.mjs?v=shared-1';
 // One colour per mechanism family: its trigger (key or plate) and its door share it.
 const MECH={key:'#d9a13b',plate:'#4f9e74',break:'#c05a4a'};
 async function start() {
   const audio=new GameAudio();
   const soundButton=document.getElementById('sound');
-  const updateSound=()=>{soundButton.textContent=audio.muted?'音效：关':'音效：开';soundButton.setAttribute('aria-pressed',String(!audio.muted));};
+  const updateSound=()=>{soundButton.textContent=t(audio.muted?'sound.off':'sound.on');soundButton.setAttribute('aria-pressed',String(!audio.muted));};
   updateSound();soundButton.onclick=()=>{audio.toggle();updateSound();};
   window.addEventListener('pointerdown',()=>audio.unlock(),{capture:true});
   window.addEventListener('keydown',()=>audio.unlock(),{capture:true});
@@ -14,7 +15,7 @@ async function start() {
   const stage=document.querySelector('.stage');
   const fullscreenButton=document.getElementById('fullscreen');
   const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
-  const syncFullscreen=()=>{const on=!!fullscreenElement();fullscreenButton.textContent=on?'退出全屏':'全屏';fullscreenButton.setAttribute('aria-pressed',String(on));};
+  const syncFullscreen=()=>{const on=!!fullscreenElement();fullscreenButton.textContent=t(on?'fullscreen.exit':'fullscreen.enter');fullscreenButton.setAttribute('aria-pressed',String(on));};
   const toggleFullscreen=()=>{
     if(fullscreenElement()){
       const exit=document.exitFullscreen||document.webkitExitFullscreen;
@@ -42,8 +43,11 @@ async function start() {
   const campaignIndex=campaign.findIndex(entry=>entry.id===id);
   const nextLevel=campaign[campaignIndex+1]||null;
   const doneBox=document.getElementById('level-done'),nextButton=document.getElementById('next-level'),doneNote=document.getElementById('done-note');
-  if(nextLevel){nextButton.textContent=`下一关：${nextLevel.title}`;}
-  else{nextButton.hidden=true;doneNote.textContent=campaignIndex>=0?'已是最后一关':'机关测试场没有下一关';}
+  const updateNextText=()=>{
+    if(nextLevel){nextButton.textContent=t('level.next',{title:catalogTitle(nextLevel)});}
+    else{nextButton.hidden=true;doneNote.textContent=t(campaignIndex>=0?'level.last':'level.sandbox');}
+  };
+  updateNextText();
   nextButton.onclick=()=>{if(nextLevel)location.search='?level='+encodeURIComponent(nextLevel.id);};
   const response=await fetch(`../levels/${encodeURIComponent(id)}.json`,{cache:'no-cache'});
   if(!response.ok)throw Error('无法读取关卡数据');
@@ -57,12 +61,13 @@ async function start() {
     for(const id of ['A','B','C'])for(const action of ['idle','run','jump'])art.fish[`${id}/${action}`]=await loadImage(`art/fish_${id}_${action}.png`);
   }catch(error){console.warn(error.message,'— 使用白模绘制');}
   try{art.background=await loadImage('art/background-underwater-24f80eec63d1.png');}catch(error){console.warn(error.message);}
-  document.title='送小鱼回家 · '+LEVEL.title;
-  document.getElementById('title').textContent=LEVEL.title;
-  document.getElementById('subtitle').textContent=LEVEL.subtitle;
-  document.getElementById('level-help').textContent=LEVEL.help;
+  document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
+  document.getElementById('title').textContent=levelText(LEVEL,'title');
+  document.getElementById('subtitle').textContent=levelText(LEVEL,'subtitle');
+  document.getElementById('level-help').textContent=levelText(LEVEL,'help');
   const picker=document.getElementById('level-picker');
-  for(const entry of catalog){const option=document.createElement('option');option.value=entry.id;option.textContent=entry.title;option.selected=entry.id===id;picker.append(option);}
+  const rebuildPicker=()=>{picker.innerHTML='';for(const entry of catalog){const option=document.createElement('option');option.value=entry.id;option.textContent=catalogTitle(entry);option.selected=entry.id===id;picker.append(option);}};
+  rebuildPicker();
   picker.onchange=()=>{location.search='?level='+encodeURIComponent(picker.value);};
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 canvas.width=Math.min(1152,LEVEL.width);canvas.height=Math.min(792,LEVEL.height);
@@ -78,10 +83,13 @@ if(params.get('done')==='1'){state.completed=true;state.completedLevels=1;}
 let cameraX=0, cameraY=0, cameraReady=false;
 const keys=new Set(), touch={left:false,right:false,dash:false};
 const list=document.getElementById('fish-list');
-list.innerHTML=SPECS.map((s,i)=>`<button class="fish" data-fish="${i}" aria-pressed="${i===0}"><span class="swatch" style="background:${s.color}"></span><span>${i+1} · ${s.name}<br><span class="meta">${s.width/TILE}×${s.height/TILE} 格 · 重 ${s.weight} · 速 ${s.speed}</span></span></button>`).join('');
+function rebuildFishList(){
+  list.innerHTML=SPECS.map((s,i)=>`<button class="fish" data-fish="${i}" aria-pressed="${i===state.selected}"><span class="swatch" style="background:${s.color}"></span><span>${i+1} · ${fishName(i)}<br><span class="meta">${fishMeta(s)}</span></span></button>`).join('');
+  list.querySelectorAll('button').forEach(b=>b.onclick=()=>select(Number(b.dataset.fish)));
+}
 function select(i){if(state.selected!==i)audio.play('switch');state.selected=i;jump=false;}
 function reset(){state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;cameraReady=false;}
-list.querySelectorAll('button').forEach(b=>b.onclick=()=>select(Number(b.dataset.fish)));
+rebuildFishList();
 document.getElementById('reset').onclick=reset;
 document.getElementById('pause').onclick=()=>{state.paused=!state.paused;jump=false;};
 const controls=['KeyA','KeyD','KeyW','ArrowLeft','ArrowRight','ArrowUp','Space','Tab','Escape','KeyR','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight'];
@@ -161,9 +169,9 @@ function render(dt=0){
     ctx.lineDashOffset=(state.elapsed*90*(c.direction||-1))%34;
     for(let y=c.y+26;y<c.y+c.height;y+=30){ctx.beginPath();ctx.moveTo(c.x+10,y);ctx.lineTo(c.x+c.width-10,y);ctx.stroke();}
     ctx.restore();
-    chip(`${c.direction<0?'←':'→'} 水流 · 总重 ≥ ${c.minWeight}`,c.x+10,c.y+18,13,'#1d5f78');
+    chip(t('current.chip',{dir:c.direction<0?'←':'→',min:c.minWeight}),c.x+10,c.y+18,13,'#1d5f78');
   }
-  for(const label of LEVEL.labels||[])chip(label.text,label.x,label.y,16,'#23414d');
+  for(const label of LEVEL.labels||[])chip(labelText(label),label.x,label.y,16,'#23414d');
   for(const p of LEVEL.platforms){
     ctx.fillStyle='#4d6f9f';
     if(p.height>60){const rock=ctx.createLinearGradient(0,p.y,0,p.y+p.height);rock.addColorStop(0,'#4d6f9f');rock.addColorStop(1,'#2b4468');ctx.fillStyle=rock;}
@@ -177,13 +185,13 @@ function render(dt=0){
     ctx.strokeStyle='#123a4a';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.width-2,p.height-2);
     chip(`${p.weight} / ${p.threshold}`,p.x,p.y-8,13,p.on?'#2f6b4d':'#2d5a6b');
   }
-  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);chip('箱子',b.x,b.y-8,13,'#2d5a6b');}
+  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
   for(const d of state.doors){
     if(d.open)continue;
     ctx.fillStyle=MECH[d.type]||MECH.break;
     ctx.fillRect(d.x,d.y,d.width,d.height);
     ctx.fillStyle='#00000026';ctx.fillRect(d.x+5,d.y+10,d.width-10,d.height-20);
-    chip(d.type==='plate'?'压板门':d.type==='key'?'钥匙门':'撞击门',d.x,d.y-12,13,'#2d5a6b');
+    chip(d.type==='plate'?t('chip.plateDoor'):d.type==='key'?t('chip.keyDoor'):t('chip.breakDoor'),d.x,d.y-12,13,'#2d5a6b');
   }
   for(const k of state.keys){
     if(k.collected)continue;
@@ -197,16 +205,16 @@ function render(dt=0){
       ctx.strokeStyle='#b8414e';ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='#f7c1c7';ctx.beginPath();ctx.ellipse(cx-7,balloonY-9,6,9,-0.45,0,Math.PI*2);ctx.fill();
       ctx.restore();
-      chip('气球钥匙',cx,balloonY-32,13,'#2d5a6b','center');
+      chip(t('chip.balloonKey'),cx,balloonY-32,13,'#2d5a6b','center');
     }else{
-      chip('钥匙',k.x,k.y-8,13,'#2d5a6b');
+      chip(t('chip.key'),k.x,k.y-8,13,'#2d5a6b');
     }
   }
   const g=LEVEL.goal;
   ctx.save();ctx.globalAlpha=0.4;ctx.strokeStyle='#cd6853';ctx.setLineDash([6,5]);ctx.strokeRect(g.x,g.y,g.width,g.height);ctx.restore();
   if(art.door){const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;ctx.drawImage(art.door,g.x+(g.width-dw)/2,g.y+g.height-dh,dw,dh);}
   else{ctx.fillStyle='#db8363';ctx.fillRect(g.x,g.y+g.height-8,g.width,8);}
-  chip(`集合点 ${state.fish.filter(f=>f.arrived).length}/3`,g.x+g.width/2,g.y-12,14,'#1f4c5c','center');
+  chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),g.x+g.width/2,g.y-12,14,'#1f4c5c','center');
   for(const f of state.fish){
     if(Math.abs(f.vx)>1)f.facing=f.vx<0?-1:1;
     const action=f.grounded?(Math.abs(f.vx)>1?'run':'idle'):'jump';
@@ -239,21 +247,36 @@ function render(dt=0){
     ctx.fillStyle='#fdfbf3';ctx.strokeStyle='#d9c9a3';ctx.lineWidth=3;
     ctx.beginPath();ctx.roundRect(px-panelWidth/2,py-panelHeight/2,panelWidth,panelHeight,18);ctx.fill();ctx.stroke();
     ctx.fillStyle='#4f9e74';ctx.beginPath();ctx.roundRect(px-panelWidth/2,py-panelHeight/2,panelWidth,34,[18,18,0,0]);ctx.fill();
-    text(state.completed?'全员集合，关卡完成':'已暂停',px,py-22,30,'#233c42','center');
-    text(state.completed?`三位伙伴已集合 · 用时 ${state.elapsed.toFixed(1)} 秒`:'按 Esc 或点击继续',px,py+26,17,'#4f6158','center');
+    text(state.completed?t('game.complete'):t('game.paused'),px,py-22,30,'#233c42','center');
+    text(state.completed?t('game.completeSub',{time:state.elapsed.toFixed(1)}):t('game.pausedSub'),px,py+26,17,'#4f6158','center');
   }
   if(doneBox.hidden===state.completed){doneBox.hidden=!state.completed;if(state.completed&&!nextButton.hidden)nextButton.focus({preventScroll:true});}
   document.getElementById('count').textContent=`${state.fish.filter(f=>f.arrived).length} / 3`;
   document.getElementById('time').textContent=`${state.elapsed.toFixed(1)} s`;
-  document.getElementById('support').textContent=state.fish[state.selected].support;
+  document.getElementById('support').textContent=supportText(state.fish[state.selected].support,LEVEL);
   const carried=loadInfo(state,state.fish[state.selected]);
   document.getElementById('load').textContent=`${carried.load}`;
   document.getElementById('speed').textContent=`${Math.round(carried.multiplier*100)}%`;
   document.getElementById('levels').textContent=`${state.completedLevels}`;
-  const message=document.getElementById('message');if(message.textContent!==state.message)message.textContent=state.message;
-  document.getElementById('pause').textContent=state.paused?'继续':'暂停';
+  const message=document.getElementById('message');const shown=translateMessage(state.message,LEVEL);if(message.textContent!==shown)message.textContent=shown;
+  document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
   list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.selected)));
 }
+function applyLanguage(){
+  applyStatic(document);
+  document.documentElement.lang=getLang()==='en'?'en':'zh-CN';
+  document.getElementById('title').textContent=levelText(LEVEL,'title');
+  document.getElementById('subtitle').textContent=levelText(LEVEL,'subtitle');
+  document.getElementById('level-help').textContent=levelText(LEVEL,'help');
+  document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
+  const langButton=document.getElementById('lang');
+  langButton.textContent=getLang()==='en'?'中文':'EN';
+  langButton.setAttribute('aria-pressed',String(getLang()==='en'));
+  rebuildPicker();rebuildFishList();updateNextText();updateSound();syncFullscreen();
+  document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
+}
+document.getElementById('lang').onclick=()=>{setLang(getLang()==='en'?'zh':'en');applyLanguage();};
+applyLanguage();
 function frame(t){
   const dt=last?Math.min((t-last)/1000,0.1):0;last=t;
   if(resetStart!==null && t-resetStart>=700)reset();

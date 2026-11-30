@@ -6,14 +6,44 @@
   "width": 1152,
   "height": 792,
   "spawns": [
-    { "x": 156, "y": 524 },
-    { "x": 196, "y": 524 },
-    { "x": 80, "y": 488 }
+    {
+      "x": 156,
+      "y": 524
+    },
+    {
+      "x": 196,
+      "y": 524
+    },
+    {
+      "x": 80,
+      "y": 488
+    }
   ],
   "platforms": [
-    { "x": 72, "y": 560, "width": 208, "height": 232, "label": "起点" },
-    { "x": 320, "y": 500, "width": 580, "height": 36, "label": "石桥" },
-    { "x": 900, "y": 500, "width": 252, "height": 292, "label": "对岸" }
+    {
+      "x": 72,
+      "y": 560,
+      "width": 208,
+      "height": 232,
+      "label": "起点",
+      "label_en": "Start"
+    },
+    {
+      "x": 320,
+      "y": 500,
+      "width": 580,
+      "height": 36,
+      "label": "石桥",
+      "label_en": "Stone bridge"
+    },
+    {
+      "x": 900,
+      "y": 500,
+      "width": 252,
+      "height": 292,
+      "label": "对岸",
+      "label_en": "Far shore"
+    }
   ],
   "goal": {
     "x": 1000,
@@ -26,9 +56,27 @@
   "keys": [],
   "doors": [],
   "currents": [
-    { "id": "river", "x": 320, "y": 400, "width": 580, "height": 160, "push": 240, "direction": -1, "minWeight": 4, "label": "水流" }
+    {
+      "id": "river",
+      "x": 320,
+      "y": 400,
+      "width": 580,
+      "height": 160,
+      "push": 240,
+      "direction": -1,
+      "minWeight": 4,
+      "label": "水流"
+    }
   ],
   "labels": [
-    { "x": 84, "y": 120, "text": "LV 4" }
-  ]
+    {
+      "x": 84,
+      "y": 120,
+      "text": "LV 4",
+      "text_en": "LV 4"
+    }
+  ],
+  "title_en": "Lesson 4 · Against the Current",
+  "subtitle_en": "A strong current sweeps across the stone bridge and blows light fish off the cliff. C must carry A or B; only total weight 4 or more can hold its footing.",
+  "help_en": "The current sweeps away any group lighter than 4: A (1) and B (2) are blown off the bridge on their own. C weighs 4 and can just stand; carrying A (5) or B (6) also works, so ferry the light fish across one at a time."
 }
