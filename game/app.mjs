@@ -75,12 +75,12 @@ if(Number.isInteger(startWith)&&startWith>=0&&startWith<3)state.selected=startWi
 const camOffset=Number(params.get('cam'))||0;
 // ?done=1 shows the completion overlay without playing through the level.
 if(params.get('done')==='1'){state.completed=true;state.completedLevels=1;}
-let cameraX=0, cameraY=0;
+let cameraX=0, cameraY=0, cameraReady=false;
 const keys=new Set(), touch={left:false,right:false,dash:false};
 const list=document.getElementById('fish-list');
 list.innerHTML=SPECS.map((s,i)=>`<button class="fish" data-fish="${i}" aria-pressed="${i===0}"><span class="swatch" style="background:${s.color}"></span><span>${i+1} · ${s.name}<br><span class="meta">${s.width/TILE}×${s.height/TILE} 格 · 重 ${s.weight} · 速 ${s.speed}</span></span></button>`).join('');
 function select(i){if(state.selected!==i)audio.play('switch');state.selected=i;jump=false;}
-function reset(){state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;}
+function reset(){state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;cameraReady=false;}
 list.querySelectorAll('button').forEach(b=>b.onclick=()=>select(Number(b.dataset.fish)));
 document.getElementById('reset').onclick=reset;
 document.getElementById('pause').onclick=()=>{state.paused=!state.paused;jump=false;};
@@ -132,10 +132,17 @@ function chip(s,x,y,size=13,color='#23414d',align='left'){
   ctx.beginPath();ctx.roundRect(clamped,y-size-3,w+pad*2,size+10,7);ctx.fill();ctx.stroke();
   text(s,clamped+pad,y,size,color,'left');
 }
-function render(){
+function render(dt=0){
   const active=state.fish[state.selected];
-  cameraX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
-  cameraY=Math.max(0,Math.min(LEVEL.height-canvas.height,active.y+active.height/2-canvas.height*0.5));
+  const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
+  const targetY=Math.max(0,Math.min(LEVEL.height-canvas.height,active.y+active.height/2-canvas.height*0.5));
+  // Ease towards the new focus instead of teleporting when the player switches fish.
+  if(!cameraReady||dt<=0){cameraX=targetX;cameraY=targetY;cameraReady=true;}
+  else{
+    const k=1-Math.exp(-dt/0.12);
+    cameraX+=(targetX-cameraX)*k;
+    cameraY+=(targetY-cameraY)*k;
+  }
   const sky=ctx.createLinearGradient(0,0,0,canvas.height);
   sky.addColorStop(0,'#d9f4fb');sky.addColorStop(0.55,'#a3def1');sky.addColorStop(1,'#74c3e2');
   ctx.fillStyle=sky;ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -236,7 +243,7 @@ function frame(t){
   if(resetStart!==null && t-resetStart>=700)reset();
   accumulator+=dt;
   while(accumulator>=1/120){const before=audioSnapshot(state);step(state,{axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash},1/120);for(const event of soundEvents(before,state))audio.play(event);jump=false;accumulator-=1/120;}
-  render();requestAnimationFrame(frame);
+  render(dt);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
