@@ -16,6 +16,8 @@ export function validateLevel(level) {
   const rects=[...(level.platforms||[]),level.goal,...(level.boxes||[]),...(level.plates||[]),...(level.keys||[]),...(level.doors||[]),...(level.currents||[])];
   if(rects.some(p=>!p || !['x','y','width','height'].every(k=>Number.isFinite(p[k])) || p.width<=0 || p.height<=0)) throw Error('Invalid level rectangle');
   for(const c of level.currents||[]) if(!Number.isFinite(c.push)||!Number.isFinite(c.minWeight)) throw Error('Invalid current');
+  for(const k of level.keys||[]) if(k.motion && !['figure8'].includes(k.motion.type)) throw Error('Unknown key motion');
+  for(const k of level.keys||[]) if(k.motion && !['cx','cy','ax','ay','period'].every(f=>Number.isFinite(k.motion[f]))) throw Error('Invalid key motion');
   if(level.spawns.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))) throw Error('Invalid spawn');
   for(const d of level.doors||[]) {
     if(!['plate','key','break'].includes(d.type)) throw Error('Unknown door type');
@@ -23,11 +25,24 @@ export function validateLevel(level) {
     if(d.type==='key' && !(level.keys||[]).some(k=>k.id===d.keyId)) throw Error('Missing key reference');
   }
 }
+// Keys can hang from a balloon and drift along a figure-8 path.
+function placeKey(key,elapsed){const m=key.motion;if(!m)return;const th=m.phase+elapsed*m.omega;key.x=m.cx+Math.sin(th)*m.ax;key.y=m.cy+Math.sin(2*th)*m.ay;}
 export function createState(level) {
   validateLevel(level);
   const copy=value=>JSON.parse(JSON.stringify(value||[]));
+  const keys=copy(level.keys).map(k=>{
+    if(!k.motion)return {...k,collected:false};
+    const m={...k.motion};
+    m.phase=Number.isFinite(k.motion.phase)?k.motion.phase:Math.random()*Math.PI*2;
+    m.dir=Number.isFinite(k.motion.dir)?k.motion.dir:Math.random()<0.5?-1:1;
+    m.period=Number.isFinite(k.motion.period)&&k.motion.period>0?k.motion.period:6;
+    m.omega=2*Math.PI/m.period*m.dir;
+    const key={...k,collected:false,motion:m};
+    placeKey(key,0);
+    return key;
+  });
   return {level,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
-    boxes:copy(level.boxes).map(b=>({...b,vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:copy(level.keys).map(k=>({...k,collected:false})),doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
+    boxes:copy(level.boxes).map(b=>({...b,vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
     currents:copy(level.currents).map(c=>({...c,direction:c.direction||-1,minWeight:c.minWeight||4})),
     selected:0,elapsed:0,paused:false,completed:false,completedLevels:0,falls:0,message:level.help};
 }
@@ -93,6 +108,7 @@ export function step(state, input, dt) {
   if (state.paused || state.completed) return;
   const LEVEL=state.level;
   state.elapsed += dt;
+  for(const k of state.keys) if(k.motion&&!k.collected)placeKey(k,state.elapsed);
   mechanisms(state);
   const active=state.fish[state.selected];
   const jumping=!!input.jump && active.grounded;

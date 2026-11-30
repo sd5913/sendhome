@@ -1,0 +1,61 @@
+{
+  "id": "level-5",
+  "title": "第五课，叠罗汉取钥匙",
+  "subtitle": "钥匙挂在上下摆动的气球上。把三条鱼叠起来，让最上面的 A 在气球降到低点时起跳。",
+  "help": "先让 B 从石台走到 C 的背上，再让 A 跳上 B 的背（像叠罗汉一样）；等气球沿着 8 字摆到最低点，切到 A 原地起跳抓钥匙。钥匙门打开后，三条鱼一起到集合点。",
+  "width": 1152,
+  "height": 792,
+  "spawns": [
+    { "x": 340, "y": 612 },
+    { "x": 420, "y": 612 },
+    { "x": 560, "y": 648 }
+  ],
+  "platforms": [
+    { "x": 36, "y": 0, "width": 36, "height": 792, "label": "左墙" },
+    { "x": 1080, "y": 0, "width": 36, "height": 792, "label": "右墙" },
+    { "x": 72, "y": 720, "width": 216, "height": 72, "label": "地面" },
+    { "x": 288, "y": 648, "width": 252, "height": 144, "label": "石台" },
+    { "x": 540, "y": 720, "width": 540, "height": 72, "label": "地面" }
+  ],
+  "goal": {
+    "x": 960,
+    "y": 612,
+    "width": 108,
+    "height": 108
+  },
+  "boxes": [],
+  "plates": [],
+  "keys": [
+    {
+      "id": "balloon",
+      "x": 580,
+      "y": 450,
+      "width": 18,
+      "height": 24,
+      "motion": {
+        "type": "figure8",
+        "cx": 580,
+        "cy": 450,
+        "ax": 40,
+        "ay": 18,
+        "period": 6.4
+      }
+    }
+  ],
+  "doors": [
+    {
+      "id": "door1",
+      "type": "key",
+      "keyId": "balloon",
+      "x": 864,
+      "y": 576,
+      "width": 36,
+      "height": 144
+    }
+  ],
+  "currents": [],
+  "labels": [
+    { "x": 84, "y": 120, "text": "LV 5" },
+    { "x": 300, "y": 560, "text": "B 走到 C 背上，A 再跳上去" }
+  ]
+}

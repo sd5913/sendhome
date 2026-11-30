@@ -185,7 +185,23 @@ function render(dt=0){
     ctx.fillStyle='#00000026';ctx.fillRect(d.x+5,d.y+10,d.width-10,d.height-20);
     chip(d.type==='plate'?'压板门':d.type==='key'?'钥匙门':'撞击门',d.x,d.y-12,13,'#2d5a6b');
   }
-  for(const k of state.keys){if(k.collected)continue;ctx.fillStyle=MECH.key;ctx.fillRect(k.x,k.y,k.width,k.height);chip('钥匙',k.x,k.y-8,13,'#2d5a6b');}
+  for(const k of state.keys){
+    if(k.collected)continue;
+    ctx.fillStyle=MECH.key;ctx.fillRect(k.x,k.y,k.width,k.height);
+    if(k.motion){
+      // Balloon above the floating key, with a string down to it.
+      const cx=k.x+k.width/2, balloonY=k.y-52;
+      ctx.save();
+      ctx.strokeStyle='#f2ecd9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,k.y+2);ctx.lineTo(cx,balloonY+22);ctx.stroke();
+      ctx.fillStyle='#e2606b';ctx.beginPath();ctx.ellipse(cx,balloonY,20,24,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#b8414e';ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle='#f7c1c7';ctx.beginPath();ctx.ellipse(cx-7,balloonY-9,6,9,-0.45,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+      chip('气球钥匙',cx,balloonY-32,13,'#2d5a6b','center');
+    }else{
+      chip('钥匙',k.x,k.y-8,13,'#2d5a6b');
+    }
+  }
   const g=LEVEL.goal;
   ctx.save();ctx.globalAlpha=0.4;ctx.strokeStyle='#cd6853';ctx.setLineDash([6,5]);ctx.strokeRect(g.x,g.y,g.width,g.height);ctx.restore();
   if(art.door){const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;ctx.drawImage(art.door,g.x+(g.width-dw)/2,g.y+g.height-dh,dw,dh);}

@@ -24,6 +24,7 @@
 | 关卡 2 · 钥匙与重量 | 一条鱼被困房间；捡钥匙开地面门，两条鱼压住压板放出它 | [`levels/level-2.json`](levels/level-2.json) · [`lv2`](design/levels/lv2-blueprint.jpg) |
 | 关卡 3 · 撞门与分工 | 石屋的鱼冲刺撞门；右侧的鱼推箱上压板、再踩箱子跳过矮墙 | [`levels/level-3.json`](levels/level-3.json) · [`lv3`](design/levels/lv3-blueprint.jpg) |
 | 关卡 4 · 逆流渡桥 | 石桥上有强水流，轻鱼会被冲下悬崖；让 C 驮着 A 或 B 分批过桥 | [`levels/level-4.json`](levels/level-4.json) |
+| 关卡 5 · 叠罗汉取钥匙 | 钥匙挂在 8 字形摆动的气球上；把三条鱼叠起来，A 在气球降到低点时起跳 | [`levels/level-5.json`](levels/level-5.json) |
 | 机关测试场 | 推箱、压板、钥匙门、冲刺破门 | [`levels/mechanics-test.json`](levels/mechanics-test.json) |
 
 ### 操作
@@ -103,6 +104,7 @@ Three fish with different sizes, weights and speeds must work together through a
 | Level 2 · Key & Weight | One fish is locked in a room. Find the key, open the ground door, then weigh down the pressure plate with two fish to free it. |
 | Level 3 · Break & Split | The fish in the stone room must dash through a break door; the right-hand fish pushes the crate onto a plate and then stands on the crate to clear the tall wall. |
 | Level 4 · Against the Current | A strong current sweeps light fish off the bridge; C has to carry A or B across one at a time (total weight ≥ 4). |
+| Level 5 · Tower of Fish | The key hangs from a balloon drifting in a figure-8; stack all three fish and let A jump when the balloon dips to its lowest point. |
 | Mechanics Test | Crates, plates, key doors and dash-breaking in one sandbox. |
 
 ### Controls

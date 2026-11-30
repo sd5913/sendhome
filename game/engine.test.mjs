@@ -142,6 +142,35 @@ test('level 4 heavy carrier with a rider walks through the current',()=>{
  assert.ok(c.x>900,`C stuck in the current at ${c.x}`);
  assert.ok(a.x>900,`the rider did not come along: ${a.x}`);
 });
+test('level 5 balloon key drifts along a figure-8',()=>{
+ const s=createState(read('level-5')),k=s.keys[0],m=k.motion;
+ const seen=new Set();
+ for(let i=0;i<200;i++){
+  step(s,{},1/120);
+  assert.ok(Math.abs(k.x-(m.cx+Math.sin(m.phase+s.elapsed*m.omega)*m.ax))<1e-6);
+  assert.ok(Math.abs(k.y-(m.cy+Math.sin(2*(m.phase+s.elapsed*m.omega))*m.ay))<1e-6);
+  seen.add(`${Math.round(k.x)},${Math.round(k.y)}`);
+ }
+ assert.ok(seen.size>10,'the key should move');
+});
+test('level 5 key is out of reach from the floor but reachable from the tower',()=>{
+ const s=createState(read('level-5')),k=s.keys[0],m=k.motion,[a,b,c]=s.fish;
+ const floorTop=720,fishHeight=36,jumpApex=120;
+ assert.ok(m.cy+m.ay+k.height<floorTop-fishHeight-jumpApex,`the balloon hangs too low: ${m.cy+m.ay+k.height}`);
+ c.x=560;c.y=648;b.x=560;b.y=612;a.x=596;a.y=576;s.selected=0;
+ // Aim the figure-8 so the key dips to its lowest point right at A's apex.
+ m.phase=Math.PI/4-0.4*m.omega;
+ tick(s,1);
+ for(let i=0;i<90;i++)step(s,{jump:i===0},1/120);
+ assert.ok(k.collected,'the top fish did not reach the balloon key');
+});
+test('level 5 the stone ledge lets B walk straight onto C',()=>{
+ const s=createState(read('level-5')),[,b,c]=s.fish;s.selected=1;
+ c.x=560;c.y=648;b.x=460;b.y=612;
+ tick(s,40,{axis:1});
+ assert.equal(b.support,'鱼 C');
+ assert.ok(Math.abs(b.y+b.height-c.y)<0.1,`B did not settle on C: ${b.y}`);
+});
 test('invalid door links are rejected at level load',()=>{
  const l=read('mechanics-test');l.doors[0].plateId='missing';assert.throws(()=>createState(l),/Missing plate/);
 });
