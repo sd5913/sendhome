@@ -281,12 +281,6 @@ function render(dt=0){
   for(const plank of state.planks||[])drawPlank(plank);
   for(const seesaw of state.seesaws||[])drawSeesaw(seesaw);
   for(const platform of state.platePlatforms||[])drawPlatePlatform(platform);
-  for(const p of state.plates){
-    ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
-    ctx.fillRect(p.x,p.y,p.width,p.height);
-    ctx.strokeStyle='#123a4a';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.width-2,p.height-2);
-    chip(`${p.weight} / ${p.threshold}`,p.x,p.y-8,13,p.on?'#2f6b4d':'#2d5a6b');
-  }
   for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
   for(const d of state.doors){
     if(d.open)continue;
@@ -317,6 +311,13 @@ function render(dt=0){
   if(art.door){const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;ctx.drawImage(art.door,g.x+(g.width-dw)/2,g.y+g.height-dh,dw,dh);}
   else{ctx.fillStyle='#db8363';ctx.fillRect(g.x,g.y+g.height-8,g.width,8);}
   chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),g.x+g.width/2,g.y-12,14,'#1f4c5c','center');
+  // Draw floor controls over decorative goal art but underneath the fish.
+  for(const p of state.plates){
+    ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
+    ctx.fillRect(p.x,p.y,p.width,p.height);
+    ctx.strokeStyle='#123a4a';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.width-2,p.height-2);
+    chip(`${p.weight} / ${p.threshold}`,p.x,p.y-8,13,p.on?'#2f6b4d':'#2d5a6b');
+  }
   // Keep the swing behind fish sprites and the active selection outline.
   for(const swing of state.swings||[])drawSwing(swing);
   for(const f of state.fish){
