@@ -1,7 +1,7 @@
 import {requestLan} from './lan.mjs?v=shared-1';
 import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-1';
-import { TILE, SPECS, createState, step, loadInfo, fishAt } from './engine.mjs?v=shared-1';
-import {getLang,setLang,t,applyStatic,levelText,catalogTitle,labelText,fishName,fishMeta,supportText,translateMessage} from './i18n.mjs?v=shared-1';
+import { TILE, SPECS, createState, step, fishAt } from './engine.mjs?v=shared-1';
+import {getLang,setLang,t,applyStatic,levelText,catalogTitle,labelText,fishName,translateMessage} from './i18n.mjs?v=shared-1';
 // One colour per mechanism family: its trigger (key or plate) and its door share it.
 const MECH={key:'#d9a13b',plate:'#4f9e74',break:'#c05a4a'};
 async function start() {
@@ -70,8 +70,8 @@ async function start() {
   }
   document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
   document.getElementById('title').textContent=levelText(LEVEL,'title');
-  document.getElementById('subtitle').textContent=levelText(LEVEL,'subtitle');
-  document.getElementById('level-help').textContent=levelText(LEVEL,'help');
+
+
   const picker=document.getElementById('level-picker');
   const rebuildPicker=()=>{picker.innerHTML='';for(const entry of catalog){const option=document.createElement('option');option.value=entry.id;option.textContent=catalogTitle(entry);option.selected=entry.id===id;picker.append(option);}};
   rebuildPicker();
@@ -101,15 +101,9 @@ let lanVisualTo=null;
 let lanVisualStart=0;
 let cameraX=0, cameraY=0, cameraReady=false;
 const keys=new Set(), touch={left:false,right:false,dash:false};
-const list=document.getElementById('fish-list');
-function rebuildFishList(){
-  list.innerHTML=SPECS.map((s,i)=>`<button class="fish" data-fish="${i}" aria-pressed="${i===state.selected}"><span class="swatch" style="background:${s.color}"></span><span>${i+1} · ${fishName(i)}<br><span class="meta">${fishMeta(s)}</span></span></button>`).join('');
-  list.querySelectorAll('button').forEach(b=>b.onclick=()=>select(Number(b.dataset.fish)));
-  if(lanSession)list.querySelectorAll('button').forEach((button,index)=>{button.disabled=index!==lanRole;});
-}
 function select(i){if(lanSession&&i!==lanRole)return;if(state.selected!==i)audio.play('switch');state.selected=i;jump=false;}
 function reset(){if(lanSession&&!lanHost){resetStart=null;postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'reset'});return;}state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;cameraReady=false;}
-rebuildFishList();
+
 const lanPanel=document.getElementById('lan-panel');
 const lanToggle=document.getElementById('lan-toggle');
 const lanStatus=document.getElementById('lan-status');
@@ -129,7 +123,7 @@ function enterLanRoom(session){
   document.getElementById('lan-create').disabled=true;
   document.getElementById('lan-join').disabled=true;
   picker.disabled=true;
-  rebuildFishList();
+
   setLanStatus(lanHost?t('lan.hostCreated'):t('lan.joined'));
   if(!lanHost)receiveLanEvents();
 }
@@ -547,16 +541,8 @@ function render(dt=0){
     text(state.completed?t('game.completeSub',{time:state.elapsed.toFixed(1)}):t('game.pausedSub'),px,py+26,17,'#4f6158','center');
   }
   if(doneBox.hidden===state.completed){doneBox.hidden=!state.completed;if(state.completed&&!nextButton.hidden)nextButton.focus({preventScroll:true});}
-  document.getElementById('count').textContent=`${state.fish.filter(f=>f.arrived).length} / 3`;
-  document.getElementById('time').textContent=`${state.elapsed.toFixed(1)} s`;
-  document.getElementById('support').textContent=supportText(state.fish[state.selected].support,LEVEL);
-  const carried=loadInfo(state,state.fish[state.selected]);
-  document.getElementById('load').textContent=`${carried.load}`;
-  document.getElementById('speed').textContent=`${Math.round(carried.multiplier*100)}%`;
-  document.getElementById('levels').textContent=`${state.completedLevels}`;
   const message=document.getElementById('message');const shown=translateMessage(state.message,LEVEL);if(message.textContent!==shown)message.textContent=shown;
   document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
-  list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.selected)));
 }
 function applyLanguage(){
   applyStatic(document);
@@ -566,14 +552,14 @@ function applyLanguage(){
   if(!lanSession)document.getElementById('lan-status').textContent=t('lan.notConnected');
   document.documentElement.lang=getLang()==='en'?'en':'zh-CN';
   document.getElementById('title').textContent=levelText(LEVEL,'title');
-  document.getElementById('subtitle').textContent=levelText(LEVEL,'subtitle');
-  document.getElementById('level-help').textContent=levelText(LEVEL,'help');
+
+
   document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
   const langLabel=getLang()==='en'?'中文':'EN';
   for(const button of [document.getElementById('lang'),document.getElementById('lang-fullscreen')]){
     button.textContent=langLabel;button.setAttribute('aria-pressed',String(getLang()==='en'));
   }
-  rebuildPicker();rebuildFishList();updateNextText();updateSound();syncFullscreen();
+  rebuildPicker();updateNextText();updateSound();syncFullscreen();
   document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
 }
 const toggleLanguage=()=>{setLang(getLang()==='en'?'zh':'en');applyLanguage();};

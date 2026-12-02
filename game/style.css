@@ -30,3 +30,18 @@ html[lang="en"] .message::before{content:'Hint'}
 .stage:-webkit-full-screen .fs-lang{display:block}
 .header-tools{flex-wrap:wrap}
 .lan-panel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:12px 14px;border:1px solid #cbd8cf;border-radius:12px;background:#fff}.lan-panel[hidden]{display:none}.lan-panel label{display:flex;align-items:center;gap:6px;font-size:13px;color:#637779}.lan-panel input{font:inherit;padding:8px;min-width:170px;border:1px solid #cbd8cf;border-radius:8px;background:#fff;color:inherit}.lan-instructions{font-size:13px;color:#637779}.lan-status{margin-left:auto;font-size:13px;color:#267568}
+
+/* Shared game-only layout: no character cards or diagnostic sidebar. */
+main{max-width:1500px;padding:12px 18px}
+header{gap:12px;margin-bottom:10px;flex-wrap:wrap}
+h1{font-size:18px;margin:0;font-weight:600}
+.header-tools{gap:6px;flex:1;justify-content:flex-end}
+.header-tools button{padding:7px 10px;font-size:13px}
+.layout{display:block}
+.stage{border:0;border-radius:10px;background:#08222f}
+.canvas-box{display:flex;justify-content:center}
+canvas{width:auto;height:auto;max-width:100%;max-height:calc(100svh - 90px)}
+.touch{display:none;background:#f4f5ef}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(pointer:coarse){.touch{display:flex}canvas{max-height:calc(100svh - 160px)}}
+@media(max-width:600px){main{padding:8px}header{gap:8px}.header-tools{justify-content:flex-start}canvas{max-height:calc(100svh - 190px)}}
