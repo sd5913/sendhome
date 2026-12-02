@@ -8,7 +8,7 @@ export const PHYSICS = { gravity: 1500, jump: 600, speed: 180 };
 const SWING_LIMIT = 1; // maximum arc on either side, in radians
 const SWING_RATE = 1.65; // unloaded cycle rate in radians per second
 const SWING_MASS = 5; // effective inertia of the empty seat, in fish weight units
-const PLANK_TILT = 0.9; // angle of an unsupported board over the gap
+const PLANK_GRIP = 0.42; // static friction at the shore contact
 function placeSwing(swing) {
   swing.x=swing.pivotX+Math.sin(swing.angle)*swing.length-swing.width/2;
   swing.y=swing.pivotY+Math.cos(swing.angle)*swing.length;
@@ -30,9 +30,7 @@ export function validateLevel(level) {
        !Number.isFinite(s.arc) || s.arc<=0 || s.arc>SWING_LIMIT) throw Error('Invalid swing');
   }
   for(const p of level.planks||[]) {
-    if(!Number.isFinite(p.pivotX) || p.pivotX<=p.x || p.pivotX>=p.x+p.width ||
-       !Number.isFinite(p.minWeight) || p.minWeight<=0 ||
-       !Number.isFinite(p.holdTime) || p.holdTime<=0) throw Error('Invalid counterweight plank');
+    if(!Number.isFinite(p.weight) || p.weight<=0) throw Error('Invalid plank weight');
   }
   for(const k of level.keys||[]) if(k.motion && !['figure8'].includes(k.motion.type)) throw Error('Unknown key motion');
   for(const k of level.keys||[]) if(k.motion && !['cx','cy','ax','ay','period'].every(f=>Number.isFinite(k.motion[f]))) throw Error('Invalid key motion');
@@ -64,13 +62,13 @@ export function createState(level) {
     placeSwing(swing);
     return swing;
   });
-  const planks=copy(level.planks).map(p=>({...p,angle:PLANK_TILT,timeLeft:0,balanced:false,solid:false,label:'配重木板'}));
+  const planks=copy(level.planks).map(p=>({...p,spawn:{x:p.x,y:p.y},angle:0,omega:0,vx:0,vy:0,label:'配重木板'}));
   return {level,swings,planks,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
-    boxes:copy(level.boxes).map(b=>({...b,vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
+    boxes:copy(level.boxes).map(b=>({...b,spawn:{x:b.x,y:b.y},vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
     currents:copy(level.currents).map(c=>({...c,direction:c.direction||-1,minWeight:c.minWeight||4})),
     selected:0,elapsed:0,paused:false,completed:false,completedLevels:0,falls:0,message:level.help};
 }
-function solids(state) {return [...state.level.platforms,...state.swings,...state.planks.filter(p=>p.solid),...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
+function solids(state) {return [...state.level.platforms,...state.swings,...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
 const onSurface = (body, surface) => body.vy>=0 && across(body,surface) && Math.abs(body.y+body.height-surface.y)<0.1;
 function mechanisms(state) {
   const parents=contacts(state.fish);
@@ -167,24 +165,92 @@ function advanceSwings(state, parents, active, dt) {
   }
   return activeSeat;
 }
-// The shore supports the marked side even while the free end hangs down.
-// Count each grounded stack once, by the position of its base on that side.
-function updatePlanks(state, dt) {
-  if(!state.planks.length)return;
-  const parents=contacts(state.fish);
-  for(const plank of state.planks) {
-    const isCounterweight=body=>{
-      const center=body.x+body.width/2;
-      return center>=plank.x && center<plank.pivotX && onSurface(body,plank);
-    };
-    const boxes=state.boxes.filter(isCounterweight);
-    const bases=state.fish.filter(f=>!parents.has(f) && (isCounterweight(f)||boxes.some(b=>onSurface(f,b))));
-    const weight=[...boxes,...bases.flatMap(f=>passengers(f,parents))].reduce((sum,body)=>sum+body.weight,0);
-    plank.balanced=weight>=plank.minWeight;
-    plank.timeLeft=plank.balanced?plank.holdTime:Math.max(0,plank.timeLeft-dt);
-    plank.solid=plank.timeLeft>1e-7;
-    plank.angle=plank.solid?0:PLANK_TILT;
+// The upward-facing surface of the long crate, sampled under a rider's feet.
+function plankSurface(p, body) {
+  const cos=Math.cos(p.angle);
+  const end=p.x+p.width*cos;
+  if(cos<0.08 || body.x>=end || body.x+body.width<=p.x)return null;
+  const x=Math.max(p.x,Math.min(end,body.x+body.width/2));
+  return {x:body.x,width:body.width,y:p.y+(x-p.x)*Math.tan(p.angle),height:0,label:p.label};
+}
+function plankFloors(state, body) {
+  return state.planks.map(p=>plankSurface(p,body)).filter(Boolean);
+}
+function plankBase(p,body) {
+  const floor=plankSurface(p,body);
+  return floor && body.vy>=0 && Math.abs(body.y+body.height-floor.y)<0.1;
+}
+// Use the bank's actual top-right corner as a unilateral contact, not a hinge.
+// The board slides through that contact once gravity overcomes friction.
+function updatePlanks(state, parents, dt) {
+  const riding=new Map();
+  for(const p of state.planks) {
+    const boxes=state.boxes.filter(b=>plankBase(p,b));
+    const roots=state.fish.filter(f=>!parents.has(f));
+    const groups=boxes.map(b=>[b,...roots.filter(f=>onSurface(f,b)).flatMap(f=>passengers(f,parents))]);
+    groups.push(...roots.filter(f=>plankBase(p,f)).map(f=>passengers(f,parents)));
+    const cos=Math.cos(p.angle),sin=Math.sin(p.angle);
+    const bottomX=p.x-p.height*sin,bottomY=p.y+p.height*cos;
+    const end=bottomX+p.width*cos;
+    const bank=state.level.platforms.filter(b=>end>b.x && bottomX<b.x+b.width && cos>0.08)
+      .map(b=>({x:Math.min(end,b.x+b.width),y:b.y}))
+      .filter(b=>Math.abs(bottomY+(b.x-bottomX)*Math.tan(p.angle)-b.y)<0.15)
+      .sort((a,b)=>b.x-a.x)[0];
+    const next={...p};
+    if(bank){
+      const arm=(bank.x-bottomX)/cos;
+      const boardLever=p.width/2-arm;
+      let moment=p.weight*boardLever*cos;
+      let inertia=p.weight*(p.width*p.width/12+boardLever*boardLever);
+      for(const [base,...passengers] of groups){
+        const w=[base,...passengers].reduce((n,b)=>n+b.weight,0);
+        const lever=base.x+base.width/2-bank.x;
+        moment+=w*lever;
+        inertia+=w*lever*lever;
+      }
+      // Water drag resists rotation of the broad submerged board.
+      next.omega=(p.omega+PHYSICS.gravity*moment/inertia*dt)*Math.exp(-12*dt);
+      next.angle=Math.max(0,p.angle+next.omega*dt);
+      if(next.angle===0 && next.omega<0)next.omega=0;
+      const a=next.angle, slide=Math.max(0,Math.sin(a)-PLANK_GRIP*Math.cos(a));
+      next.vx=p.vx+PHYSICS.gravity*slide*dt;
+      if(slide===0)next.vx*=Math.exp(-12*dt);
+      const contact=arm-next.vx*dt;
+      next.x=bank.x-contact*Math.cos(a)+p.height*Math.sin(a);
+      next.y=bank.y-contact*Math.sin(a)-p.height*Math.cos(a);
+      next.vy=(next.y-p.y)/dt;
+    }else{
+      next.vy=Math.min(950,p.vy+PHYSICS.gravity*dt);
+      next.x=p.x+(p.vx*Math.cos(p.angle))*dt;
+      next.y=p.y+next.vy*dt;
+      next.angle=p.angle+p.omega*dt;
+      if(Math.abs(next.angle)<0.01){
+        const body={...p};
+        // Reuse crate collision for a flat plank that lands on solid ground.
+        const fall=sweep([body],solids(state),'y',next.vy*dt,state.level);
+        next.y=body.y;
+        if(Math.abs(fall-next.vy*dt)>1e-6)next.vy=0;
+      }
+    }
+    for(const group of groups){
+      const base=group[0];
+      const before=plankSurface(p,base),after=plankSurface(next,base);
+      if(!before||!after || Math.abs(next.angle)>1.25)continue;
+      const projected=(Math.max(p.x,Math.min(p.x+p.width*cos,base.x+base.width/2))-p.x)/cos;
+      const dx=next.x+projected*Math.cos(next.angle)-(p.x+projected*cos);
+      const blocks=[...solids(state),...state.boxes,...state.fish].filter(b=>!group.includes(b));
+      sweep(group,blocks,'x',dx,state.level);
+      const floor=plankSurface(next,base);
+      if(!floor)continue;
+      sweep(group,blocks,'y',floor.y-(base.y+base.height),state.level);
+      if(Math.abs(base.y+base.height-floor.y)<0.1){
+        for(const body of group)riding.set(body,(next.y-p.y)/dt+(Math.sin(next.angle)-sin)*projected/dt);
+      }
+    }
+    Object.assign(p,next);
+    if(p.y>state.level.height+TILE+p.width)Object.assign(p,p.spawn,{angle:0,omega:0,vx:0,vy:0});
   }
+  return riding;
 }
 export function step(state, input, dt) {
   if (state.paused || state.completed) return;
@@ -192,11 +258,11 @@ export function step(state, input, dt) {
   state.elapsed += dt;
   for(const k of state.keys) if(k.motion&&!k.collected)placeKey(k,state.elapsed);
   mechanisms(state);
-  updatePlanks(state,dt);
   const active=state.fish[state.selected];
   const jumping=!!input.jump && active.grounded;
   const dash=input.dash?2:1;
   let parents=contacts(state.fish);
+  const plankRiders=updatePlanks(state,parents,dt);
   const seat=advanceSwings(state,parents,active,dt);
   if(jumping)parents.delete(active);
   const moving=passengers(active,parents);
@@ -227,7 +293,11 @@ export function step(state, input, dt) {
     if(active.weight<=box.force || !moving.some(f=>overlaps({...f,x:f.x+desiredX},box)))continue;
     const riders=state.fish.filter(f=>!moving.includes(f) && Math.abs(f.y+f.height-box.y)<0.1 && across(f,box));
     const group=[box,...new Set(riders.flatMap(f=>passengers(f,parents)))];
-    sweep(group,[...solids(state),...state.boxes.filter(b=>b!==box),...state.fish.filter(f=>!group.includes(f)&&!moving.includes(f))],'x',desiredX,LEVEL);
+    const floor=plankRiders.has(box)&&plankFloors(state,box)[0];
+    const blocks=[...solids(state),...state.boxes.filter(b=>b!==box),...state.fish.filter(f=>!group.includes(f)&&!moving.includes(f))];
+    sweep(group,blocks,'x',desiredX,LEVEL);
+    const nextFloor=floor&&plankFloors(state,box)[0];
+    if(nextFloor)sweep(group,blocks,'y',nextFloor.y-floor.y,LEVEL);
   }
   // A heavier, unburdened fish can shove a lighter one. Shove power is squared
   // by the pusher's weight and divided by what it carries, so a loaded carrier
@@ -244,11 +314,28 @@ export function step(state, input, dt) {
       sweep(targetGroup,[...solids(state),...state.boxes,...state.fish.filter(f=>!targetGroup.includes(f)&&!moving.includes(f))],'x',desiredX*factor,LEVEL);
     }
   }
-  const dx=sweep(moving,[...solids(state),...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'x',desiredX,LEVEL);
+  const baseFloor=plankRiders.has(active)&&!jumping?plankFloors(state,active)[0]:null;
+  const plankSides=[];
+  for(const p of state.planks){
+    if(Math.abs(p.angle)>0.08)continue;
+    const side={x:p.x,y:p.y,width:p.width,height:p.height};
+    plankSides.push(side);
+    const gap=desiredX>0?p.x-(active.x+active.width):active.x-(p.x+p.width);
+    if(!baseFloor && active.weight>=p.weight && desiredX && gap>=-0.001 && gap<Math.abs(desiredX) &&
+       active.y+active.height>p.y+0.001 && active.y<p.y+p.height-0.001){
+      // A push supplies a bounded horizontal velocity; the shore friction then
+      // slows the plank when contact with the pusher is lost.
+      const push=desiredX/dt*active.weight/(active.weight+p.weight);
+      if(Math.abs(push)>Math.abs(p.vx) || Math.sign(push)!==Math.sign(p.vx))p.vx=push;
+    }
+  }
+  const dx=sweep(moving,[...solids(state),...plankSides,...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'x',desiredX,LEVEL);
+  const newFloor=baseFloor&&plankFloors(state,active)[0];
+  if(newFloor)sweep(moving,[...solids(state),...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'y',newFloor.y-baseFloor.y,LEVEL);
   for(const f of moving) f.vx=dx/dt;
   // Jump carries the same momentum: v = jump * ownWeight / totalWeight, so a
   // rider heavier than the carrier leaves almost no lift at all.
-  if(jumping) {active.vy=-PHYSICS.jump*active.weight/(active.weight+load)+(seat?.vy||0);active.grounded=false;}
+  if(jumping) {active.vy=-PHYSICS.jump*active.weight/(active.weight+load)+(seat?.vy??plankRiders.get(active)??0);active.grounded=false;}
   parents=contacts(state.fish,jumping?active:null);
   const roots=state.fish.filter(f=>!parents.has(f)).sort((a,b)=>b.y+b.height-a.y-a.height);
   for(const root of roots) {
@@ -260,6 +347,12 @@ export function step(state, input, dt) {
     }
     root.vy=Math.min(950,root.vy+PHYSICS.gravity*dt);
     const desired=root.vy*dt;
+    if(desired>0)obstacles.push(...plankFloors(state,root));
+    else for(const body of group)for(const plank of state.planks){
+      const sin=Math.sin(plank.angle),cos=Math.cos(plank.angle);
+      const bottom=plankSurface({...plank,x:plank.x-plank.height*sin,y:plank.y+plank.height*cos},body);
+      if(bottom)obstacles.push(bottom);
+    }
     const moved=sweep(group,obstacles,'y',desired,LEVEL);
     root.grounded=false;root.support='空中';
     if(Math.abs(moved-desired)>0.00001) {
@@ -276,8 +369,13 @@ export function step(state, input, dt) {
   }
   for(const box of state.boxes) {
     box.vy=Math.min(950,box.vy+PHYSICS.gravity*dt);
-    const dy=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box)],'y',box.vy*dt,LEVEL);
+    const dy=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box),...plankFloors(state,box)],'y',box.vy*dt,LEVEL);
     if(Math.abs(dy-box.vy*dt)>0.00001)box.vy=0;
+    if(box.y>LEVEL.height+TILE){
+      const spawn={...box,...box.spawn};
+      if(![...solids(state),...state.fish,...state.boxes.filter(b=>b!==box)].some(b=>overlaps(spawn,b)))
+        Object.assign(box,box.spawn,{vy:0});
+    }
   }
   for(const fish of state.fish) {
     if(fish.y>LEVEL.height+TILE) {

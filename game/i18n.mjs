@@ -58,9 +58,6 @@ const DICT = {
   'chip.box': ['箱子', 'Crate'],
   'chip.key': ['钥匙', 'Key'],
   'chip.balloonKey': ['气球钥匙', 'Balloon key'],
-  'chip.plankNeedsWeight': ['左端需要配重', 'Left end needs a counterweight'],
-  'chip.plankBalanced': ['配重有效 · 木板平稳', 'Counterweight set · stable'],
-  'chip.plankTipping': ['即将翻落 · {time} 秒', 'Tips in {time}s'],
   'goal.count': ['集合点 {n}/3', 'Checkpoint {n}/3'],
   'current.chip': ['{dir} 水流 · 总重 ≥ {min}', '{dir} Current · weight ≥ {min}'],
   'msg.currentStrong': [

@@ -337,28 +337,37 @@ test('level 6: all three fish can ride, release with momentum and land with no f
  assert.equal(s.falls,0);
 });
 
-test('level 7: only a sufficient counterweight keeps the overhang solid',()=>{
+test('level 7: the same weight steadies or tips a plank depending on position',()=>{
  const level=read('level-7');
  const config=level.planks[0];
- assert.throws(()=>validateLevel({...level,planks:[{...config,pivotX:config.x}]}),/Invalid counterweight plank/);
- const s=createState(level),[a,b,c]=s.fish,[box]=s.boxes,[plank]=s.planks;
- tick(s,1);
- assert.ok(!plank.solid && plank.angle>0);
- box.x=280;c.x=380;c.y=200;tick(s,1);
- assert.equal(plank.solid,false,'the crate alone does not level the plank');
- Object.assign(a,{x:230,y:plank.y-a.height});
- Object.assign(b,{x:212,y:a.y-b.height});
- tick(s,1);
- assert.equal(plank.solid,false,'the two lighter fish and a crate do not suffice');
- a.x=0;b.x=40;
- Object.assign(c,{x:190,y:plank.y-c.height,vy:0});
- tick(s,1);
- assert.ok(plank.solid && plank.balanced);
- c.x=380;
- tick(s,90);
- assert.ok(plank.solid && !plank.balanced && plank.timeLeft<plank.holdTime);
+ assert.throws(()=>validateLevel({...level,planks:[{...config,weight:0}]}),/Invalid plank weight/);
+ const steady=createState(level);
+ tick(steady,240);
+ assert.equal(steady.planks[0].angle,0);
+ const s=createState(level),c=s.fish[2],[plank]=s.planks;
+ c.x=720;
+ tick(s,10);
+ assert.ok(plank.angle>0 && plank.angle<0.05);
+ c.x=128;c.y=plank.y+(164-plank.x)*Math.tan(plank.angle)-c.height;c.vy=0;
  tick(s,180);
- assert.ok(!plank.solid && plank.angle>0);
+ assert.equal(plank.angle,0,'shoreward load brings the tilted plank back to level');
+});
+
+test('a plank can be pushed, slip past the bank and fall under gravity',()=>{
+ const s=createState(read('level-7')),[a,b,c]=s.fish,[plank]=s.planks;
+ a.x=4;b.x=500;b.y=0;c.x=53;c.y=408;
+ s.selected=2;
+ tick(s,12,{axis:1});
+ assert.ok(plank.x>plank.spawn.x);
+ // Isolate the unladen overhang after shifting it nearly off the shore.
+ s.level={...s.level,platforms:[s.level.platforms[0]]};
+ plank.x=340;plank.vx=0;s.boxes[0].x=20;c.x=128;
+ let bottom=0;
+ for(let i=0;i<480;i++){
+  tick(s,1);
+  bottom=Math.max(bottom,plank.y+Math.sin(plank.angle)*plank.width);
+ }
+ assert.ok(bottom>s.level.height,'the board slips and falls into the gap');
 });
 
 test('level 7: C sets the counterweight, both light fish cross and C follows before collapse',()=>{
@@ -372,26 +381,26 @@ test('level 7: C sets the counterweight, both light fish cross and C follows bef
   tick(s,1,{axis:1,dash,jump:true});
   go(f,x,dash);
  };
- s.selected=2;
- go(c,188);tick(s,1);
- assert.ok(plank.balanced);
+ tick(s,10);
  for(const id of [1,0]){
   s.selected=id;
   const fish=s.fish[id];
-  go(fish,91);jump(fish,395);
-  go(fish,804);
+  if(id===0)go(fish,85);
+  jump(fish,295,true);tick(s,100);
+  go(fish,810);
   assert.equal(fish.support,'配重木板');
-  jump(fish,id===1?1068:1010,true);tick(s,115);
-  assert.ok(fish.arrived && plank.balanced);
+  jump(fish,id===1?1078:1000,true);tick(s,115);
+  assert.ok(fish.arrived);
+  assert.equal(plank.angle,0);
  }
  s.selected=2;
- jump(c,box.x-20,true);tick(s,105);
+ jump(c,box.x-18);tick(s,100);
  assert.equal(c.support,'箱子');
- assert.ok(plank.balanced);
- go(c,815,true);
- assert.ok(!plank.balanced && plank.solid);
- jump(c,1020,true);tick(s,140);
- assert.ok(s.completed && !plank.solid);
+ go(c,826,true);
+ assert.ok(plank.angle>0 && plank.angle<0.3);
+ assert.equal(c.support,'配重木板');
+ jump(c,1000,true);tick(s,100);
+ assert.ok(s.completed);
  assert.equal(s.falls,0);
 });
 
