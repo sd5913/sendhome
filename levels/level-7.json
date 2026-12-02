@@ -4,8 +4,8 @@
   "title_en": "Lesson 7 · Counterweight Bridge",
   "subtitle": "断崖太宽，跳不过去。用箱子和重鱼把伸出去的木板压平。",
   "subtitle_en": "The gap is too wide to jump. Use a crate and a heavy fish to level the overhanging plank.",
-  "help": "这块木板没有固定在岸边。把箱子和重鱼 C 留在靠岸的一端，稳住木板，让 A、B 先到板尖冲刺跳过断崖。最后让 C 跳上箱顶，冲到板尖，在木板滑落前向右跳。",
-  "help_en": "The plank is not fixed to the shore. Keep the crate and heavy fish C on the shoreward end to steady it while A and B dash-jump from the tip. Have C hop onto the crate last, dash to the tip and jump before the plank slides off.",
+  "help": "重箱开局就在木板靠岸端，不用先推上桥。把重鱼 C 和箱子留在这一端，稳住木板，让 A、B 先到板尖冲刺跳过断崖。最后让 C 跳上箱顶，冲到板尖，在木板滑落前向右跳。",
+  "help_en": "The heavy crate starts on the shoreward end of the plank. Keep heavy fish C there beside it to steady it while A and B dash-jump from the tip. Have C hop onto the crate last, dash to the tip and jump before the plank slides off.",
   "width": 1152,
   "height": 648,
   "spawns": [{"x": 16, "y": 444}, {"x": 54, "y": 444}, {"x": 128, "y": 388}],
@@ -14,7 +14,7 @@
     {"x": 1008, "y": 504, "width": 144, "height": 144, "label": "右岸", "label_en": "Right bank"}
   ],
   "planks": [{"x": 126, "y": 460, "width": 714, "height": 20, "weight": 3}],
-  "boxes": [{"x": 200, "y": 424, "width": 36, "height": 36, "weight": 5, "force": 2}],
+  "boxes": [{"x": 200, "y": 424, "width": 36, "height": 36, "weight": 7, "force": 2}],
   "goal": {"x": 1008, "y": 360, "width": 144, "height": 144},
   "labels": [
     {"x": 42, "y": 106, "text": "LV 7", "text_en": "LV 7"},
