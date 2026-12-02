@@ -140,6 +140,51 @@ function chip(s,x,y,size=13,color='#23414d',align='left'){
   ctx.beginPath();ctx.roundRect(clamped,y-size-3,w+pad*2,size+10,7);ctx.fill();ctx.stroke();
   text(s,clamped+pad,y,size,color,'left');
 }
+function drawSwing(s){
+  const {pivotX,pivotY,x,y,width,height}=s;
+  const center=x+width/2, ropeGap=width*0.4;
+  ctx.save();
+  ctx.lineCap='round';
+  // Both ropes share the same offset at the beam and seat. The seat stays
+  // level at its collision rectangle rather than rotating with the pendulum.
+  ctx.beginPath();
+  for(const side of [-1,1]){
+    ctx.moveTo(pivotX+side*ropeGap,pivotY);
+    ctx.lineTo(center+side*ropeGap,y+height*0.4);
+  }
+  ctx.strokeStyle='#315c61';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle='#d9c5a2';ctx.lineWidth=2.5;ctx.stroke();
+
+  // A salt-worn crossbeam, held by bronze pivot collars.
+  ctx.fillStyle='#397574';ctx.strokeStyle='#243f52';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(pivotX-ropeGap-11,pivotY-8,ropeGap*2+22,16,6);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#78b6a6';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(pivotX-ropeGap-6,pivotY-5);ctx.lineTo(pivotX+ropeGap+6,pivotY-5);ctx.stroke();
+  for(const side of [-1,1]){
+    const anchor=pivotX+side*ropeGap;
+    ctx.fillStyle='#c8a872';ctx.strokeStyle='#463f42';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(anchor,pivotY,6,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#425f64';ctx.beginPath();ctx.arc(anchor,pivotY,2.5,0,Math.PI*2);ctx.fill();
+  }
+
+  const wood=ctx.createLinearGradient(0,y,0,y+height);
+  wood.addColorStop(0,'#daa778');wood.addColorStop(1,'#805239');
+  ctx.fillStyle=wood;ctx.strokeStyle='#4d3937';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(x,y,width,height,4);ctx.fill();ctx.stroke();
+  // Thin wood grain and a sea-green underside make the landing edge easy to read.
+  ctx.lineWidth=1;
+  ctx.strokeStyle='#6a432f';ctx.beginPath();
+  ctx.moveTo(x+width*0.17,y+height*0.43);ctx.lineTo(x+width*0.49,y+height*0.51);ctx.lineTo(x+width*0.78,y+height*0.40);
+  ctx.moveTo(x+width*0.27,y+height*0.67);ctx.lineTo(x+width*0.68,y+height*0.72);ctx.stroke();
+  ctx.strokeStyle='#63a698';ctx.lineWidth=1.5;ctx.beginPath();
+  ctx.moveTo(x+5,y+height*0.86);ctx.lineTo(x+width-5,y+height*0.86);ctx.stroke();
+  for(const side of [-1,1]){
+    const tie=center+side*ropeGap;
+    ctx.fillStyle='#315c61';ctx.fillRect(tie-3,y+1,6,Math.max(0,height-2));
+    ctx.fillStyle='#e5cf91';ctx.beginPath();ctx.arc(tie,y+height*0.4,2,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
 function render(dt=0){
   const active=state.fish[state.selected];
   const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
@@ -215,6 +260,8 @@ function render(dt=0){
   if(art.door){const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;ctx.drawImage(art.door,g.x+(g.width-dw)/2,g.y+g.height-dh,dw,dh);}
   else{ctx.fillStyle='#db8363';ctx.fillRect(g.x,g.y+g.height-8,g.width,8);}
   chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),g.x+g.width/2,g.y-12,14,'#1f4c5c','center');
+  // Keep the swing behind fish sprites and the active selection outline.
+  for(const swing of state.swings||[])drawSwing(swing);
   for(const f of state.fish){
     if(Math.abs(f.vx)>1)f.facing=f.vx<0?-1:1;
     const action=f.grounded?(Math.abs(f.vx)>1?'run':'idle'):'jump';

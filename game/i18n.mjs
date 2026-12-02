@@ -68,7 +68,8 @@ const DICT = {
   'support.platform': ['平台', 'ground'],
   'support.air': ['空中', 'in the air'],
   'support.start': ['起点平台', 'start platform'],
-  'support.spawn': ['出生点', 'spawn']
+  'support.spawn': ['出生点', 'spawn'],
+  'support.swing': ['秋千', 'swing']
 };
 export function t(key, vars) {
   const row = DICT[key];
@@ -96,6 +97,7 @@ export function supportText(text, level) {
   if (text === '空中') return t('support.air');
   if (text === '起点平台') return t('support.start');
   if (text === '出生点') return t('support.spawn');
+  if (text === '秋千') return t('support.swing');
   const fish = /^鱼 ([ABC])$/.exec(text);
   return fish ? `Fish ${fish[1]}` : text;
 }

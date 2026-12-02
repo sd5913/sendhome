@@ -1,0 +1,23 @@
+{
+  "id": "level-6",
+  "title": "第六课，荡过断崖",
+  "title_en": "Lesson 6 · Swing Across",
+  "subtitle": "两座断崖之间只有一张秋千。三条鱼都要到右岸集合。",
+  "subtitle_en": "One swing hangs between two cliffs. Get all three fish to the right bank.",
+  "help": "建议从靠近崖边的 C 开始。走到边缘，向右跳上秋千；按住右键，等踏板摆到断崖靠近右岸、仍向上运动时，再向右跳。空秋千会回到左边。",
+  "help_en": "Start with C, the fish nearest the edge. Walk to the edge and jump right onto the swing. Hold Right, then jump right once the seat is near the right bank and still rising. The empty swing returns left.",
+  "width": 1152,
+  "height": 648,
+  "spawns": [{"x": 20, "y": 468}, {"x": 70, "y": 468}, {"x": 165, "y": 432}],
+  "platforms": [
+    {"x": 0, "y": 504, "width": 252, "height": 144, "label": "左岸", "label_en": "Left bank"},
+    {"x": 900, "y": 504, "width": 252, "height": 144, "label": "右岸", "label_en": "Right bank"}
+  ],
+  "swings": [{"pivotX": 576, "pivotY": 170, "length": 360, "width": 108, "height": 14, "restAngle": -0.76}],
+  "goal": {"x": 900, "y": 342, "width": 252, "height": 162},
+  "labels": [
+    {"x": 42, "y": 106, "text": "LV 6", "text_en": "LV 6"},
+    {"x": 92, "y": 375, "text": "从这里跳上秋千 →", "text_en": "Jump to the swing →"},
+    {"x": 919, "y": 290, "text": "三条鱼在这里集合", "text_en": "Meet here with all three fish"}
+  ]
+}

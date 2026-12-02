@@ -254,9 +254,57 @@ test('jump height drops sharply when carrying a heavier rider',()=>{
  const crushed=apexOf(s=>{s.selected=0;const [a,,c]=s.fish;a.x=300;a.y=floor.y-a.height;c.x=a.x;c.y=a.y-c.height;});
  assert.ok(crushed>0 && crushed<10,`A+C apex ${crushed}`);
 });
+test('a swing carries a fish stack, blocks it at obstacles, and resets independently',()=>{
+ const level=read('level-6');
+ assert.throws(()=>validateLevel({...level,swings:[{...level.swings[0],length:0}]}),/Invalid swing/);
+ const s=createState(level),[a,,c]=s.fish,[seat]=s.swings;
+ const other=createState(level);
+ c.x=seat.x+18;c.y=seat.y-c.height;
+ a.x=c.x+6;a.y=c.y-a.height;
+ tick(s,30,{axis:1}); // the selected rider can pump even from the top of the stack
+ assert.ok(seat.angle>seat.restAngle);
+ assert.ok(Math.abs(c.y+c.height-seat.y)<1e-6);
+ assert.ok(Math.abs(a.y+a.height-c.y)<1e-6);
+ assert.ok(Math.abs(a.x-c.x-6)<1e-6);
+ assert.equal(other.swings[0].angle,seat.restAngle);
+ const wall={x:c.x+c.width+12,y:c.y-60,width:14,height:180};
+ s.level={...level,platforms:[...level.platforms,wall]};
+ tick(s,120,{axis:1});
+ assert.ok(c.x+c.width>wall.x-6 && c.x+c.width<=wall.x);
+ assert.equal(overlaps(c,wall),false);
+ assert.ok(Math.abs(c.y+c.height-seat.y)<1e-6);
+});
+
+test('level 6: all three fish can ride, release with momentum and land with no falls',()=>{
+ const s=createState(read('level-6')),[seat]=s.swings;
+ for(const id of [2,1,0]){
+  s.selected=id;
+  const fish=s.fish[id];
+  tick(s,260);
+  assert.ok(Math.abs(seat.angle-seat.restAngle)<0.001);
+  for(let i=0;i<90 && fish.x+fish.width<244;i++)tick(s,1,{axis:1});
+  tick(s,1,{axis:1,jump:true});
+  for(let i=0;i<100 && fish.support!=='秋千';i++){
+   const offset=seat.x+seat.width/2-fish.x-fish.width/2;
+   tick(s,1,{axis:Math.abs(offset)>4?Math.sign(offset):0});
+  }
+  assert.equal(fish.support,'秋千');
+  for(let i=0;i<240 && seat.angle<0.72;i++)tick(s,1,{axis:1});
+  assert.ok(seat.omega>0 && seat.angle>=0.72);
+  tick(s,1,{axis:1,jump:true});
+  assert.ok(fish.swingVX>0 && fish.vy < -PHYSICS.jump);
+  for(let i=0;i<180 && !fish.arrived;i++)tick(s,1,{axis:1});
+  assert.ok(fish.arrived,`fish ${id} reached the right bank`);
+  assert.equal(fish.swingVX,0);
+ }
+ assert.ok(s.completed);
+ assert.equal(s.falls,0);
+});
+
 test('deployment packages exactly one engine and app for every level',()=>{
  const dir=mkdtempSync(join(tmpdir(),'sendhome-shared-'));
  const output=join(dir,'site');const result=spawnSync('python3',['scripts/build_site.py',output],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(readFileSync(join(output,'levels','level-6.json'))),read('level-6'));
  const files=readdirSync(join(output,'game'));assert.equal(files.filter(f=>/^engine\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^app\..*\.mjs$/.test(f)).length,1);
  assert.deepEqual(readdirSync(join(output,'level-1')),['index.html']);assert.deepEqual(readdirSync(join(output,'game-whitebox')),['index.html']);
  const html=readFileSync(join(output,'game/index.html'),'utf8');assert.match(html,/app\.[0-9a-f]+\.mjs/);
