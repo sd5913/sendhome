@@ -47,6 +47,12 @@
 
 ### 三台电脑局域网联机
 
+**当前局域网联机入口：[点击打开联机游戏](http://192.168.0.214:8080/game/?level=level-1)**
+
+此入口是主机当前的局域网地址，**不是公网网站**。仅在大家连接主机所在的同一局域网、主机开机且 `node scripts/lan_server.mjs` 正在运行时可用。进入后选择相同关卡，由一人创建房间，另外两人输入该房间密码加入。
+
+如果更换 Wi-Fi、主机或 IP 地址，请使用服务器启动时显示的新地址。把链接放在 GitHub 不会让局域网服务器变为永久在线，校外或其他网络的老师也不能直接通过此地址访问；远程单机演示请使用上方 GitHub Pages 试玩入口。
+
 **GitHub Pages 在线试玩和 `python3 -m http.server` 只提供静态文件，不能创建联机房间。必须使用下面的 Node.js 服务，所有人从该主机打开游戏。**
 
 启动后终端会显示“同一局域网的队友打开”的 IP 地址；`localhost` 和 `127.0.0.1` 只能指向各自电脑，不能发给队友当主机地址。服务检查地址是 `http://主机IP:8080/api/health`，正常显示 `{"service":"sendhome-lan","ok":true}`。若主机自身检查也失败，先确认服务是否启动；主机可用但队友打不开时，再检查 Wi-Fi、主机地址、端口、防火墙或访客网络隔离。页面打开联机面板时会自动检查房间服务，请求超过 4 秒会提示超时。
@@ -139,6 +145,8 @@ Three fish with different sizes, weights and speeds must work together through a
 `A`/`D` or arrows to move · `W`/`Space`/`↑` to jump · `1`/`2`/`3`, `Tab`, or click a fish to switch · `Shift` to dash · `Esc` to pause · hold `R` to reset · the 全屏 button toggles fullscreen (Esc exits).
 
 ### LAN co-op
+
+**Current LAN multiplayer entry: [Open the LAN game](http://192.168.0.214:8080/game/?level=level-1).** This is a private LAN address, not a public deployment. All players must be on the host's LAN, with the host computer powered on and `node scripts/lan_server.mjs` running. Select the same level; one player creates a room and the other two join with its password. If the host IP or network changes, use the new URL printed by the server. Publishing this link on GitHub does not keep the server running or make it reachable from outside the LAN.
 
 GitHub Pages and Python static previews cannot host rooms. Run the Node LAN server and open its printed LAN IP URL on every computer. `localhost` on a teammate’s computer points to that teammate, not the host. Check `/api/health` for `sendhome-lan`; the room panel now detects static hosting and reports timeouts.
 
