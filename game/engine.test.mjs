@@ -353,6 +353,20 @@ test('level 7: the same weight steadies or tips a plank depending on position',(
  assert.equal(plank.angle,0,'shoreward load brings the tilted plank back to level');
 });
 
+test('a crate bottom touches but never intersects a tilting plank under its footprint',()=>{
+ const s=createState(read('level-7')),[plank]=s.planks,[box]=s.boxes;
+ s.fish[2].x=720;
+ for(let i=0;i<60;i++){
+  tick(s,1);
+  const left=Math.max(plank.x,box.x);
+  const right=Math.min(plank.x+plank.width*Math.cos(plank.angle),box.x+box.width);
+  assert.ok(left<right);
+  const highest=plank.y+(left-plank.x)*Math.tan(plank.angle);
+  assert.ok(Math.abs(box.y+box.height-highest)<1e-6);
+ }
+ assert.ok(plank.angle>0.02);
+});
+
 test('a plank can be pushed, slip past the bank and fall under gravity',()=>{
  const s=createState(read('level-7')),[a,b,c]=s.fish,[plank]=s.planks;
  a.x=4;b.x=500;b.y=0;c.x=53;c.y=408;

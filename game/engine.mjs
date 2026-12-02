@@ -165,19 +165,21 @@ function advanceSwings(state, parents, active, dt) {
   }
   return activeSeat;
 }
-// The upward-facing surface of the long crate, sampled under a rider's feet.
-function plankSurface(p, body) {
+// Fish balance at their feet; rigid boxes contact the highest point beneath
+// their whole footprint so their underside cannot cut through a tilted plank.
+function plankSurface(p, body, rigid=false) {
   const cos=Math.cos(p.angle);
   const end=p.x+p.width*cos;
-  if(cos<0.08 || body.x>=end || body.x+body.width<=p.x)return null;
-  const x=Math.max(p.x,Math.min(end,body.x+body.width/2));
+  const left=Math.max(p.x,body.x), right=Math.min(end,body.x+body.width);
+  if(cos<0.08 || left>=right)return null;
+  const x=rigid?(p.angle<0?right:left):Math.max(left,Math.min(right,body.x+body.width/2));
   return {x:body.x,width:body.width,y:p.y+(x-p.x)*Math.tan(p.angle),height:0,label:p.label};
 }
-function plankFloors(state, body) {
-  return state.planks.map(p=>plankSurface(p,body)).filter(Boolean);
+function plankFloors(state, body, rigid=false) {
+  return state.planks.map(p=>plankSurface(p,body,rigid)).filter(Boolean);
 }
-function plankBase(p,body) {
-  const floor=plankSurface(p,body);
+function plankBase(p,body,rigid=false) {
+  const floor=plankSurface(p,body,rigid);
   return floor && body.vy>=0 && Math.abs(body.y+body.height-floor.y)<0.1;
 }
 // Use the bank's actual top-right corner as a unilateral contact, not a hinge.
@@ -185,7 +187,7 @@ function plankBase(p,body) {
 function updatePlanks(state, parents, dt) {
   const riding=new Map();
   for(const p of state.planks) {
-    const boxes=state.boxes.filter(b=>plankBase(p,b));
+    const boxes=state.boxes.filter(b=>plankBase(p,b,true));
     const roots=state.fish.filter(f=>!parents.has(f));
     const groups=boxes.map(b=>[b,...roots.filter(f=>onSurface(f,b)).flatMap(f=>passengers(f,parents))]);
     groups.push(...roots.filter(f=>plankBase(p,f)).map(f=>passengers(f,parents)));
@@ -234,13 +236,14 @@ function updatePlanks(state, parents, dt) {
     }
     for(const group of groups){
       const base=group[0];
-      const before=plankSurface(p,base),after=plankSurface(next,base);
+      const rigid=state.boxes.includes(base);
+      const before=plankSurface(p,base,rigid),after=plankSurface(next,base,rigid);
       if(!before||!after || Math.abs(next.angle)>1.25)continue;
       const projected=(Math.max(p.x,Math.min(p.x+p.width*cos,base.x+base.width/2))-p.x)/cos;
       const dx=next.x+projected*Math.cos(next.angle)-(p.x+projected*cos);
       const blocks=[...solids(state),...state.boxes,...state.fish].filter(b=>!group.includes(b));
       sweep(group,blocks,'x',dx,state.level);
-      const floor=plankSurface(next,base);
+      const floor=plankSurface(next,base,rigid);
       if(!floor)continue;
       sweep(group,blocks,'y',floor.y-(base.y+base.height),state.level);
       if(Math.abs(base.y+base.height-floor.y)<0.1){
@@ -293,10 +296,10 @@ export function step(state, input, dt) {
     if(active.weight<=box.force || !moving.some(f=>overlaps({...f,x:f.x+desiredX},box)))continue;
     const riders=state.fish.filter(f=>!moving.includes(f) && Math.abs(f.y+f.height-box.y)<0.1 && across(f,box));
     const group=[box,...new Set(riders.flatMap(f=>passengers(f,parents)))];
-    const floor=plankRiders.has(box)&&plankFloors(state,box)[0];
+    const floor=plankRiders.has(box)&&plankFloors(state,box,true)[0];
     const blocks=[...solids(state),...state.boxes.filter(b=>b!==box),...state.fish.filter(f=>!group.includes(f)&&!moving.includes(f))];
     sweep(group,blocks,'x',desiredX,LEVEL);
-    const nextFloor=floor&&plankFloors(state,box)[0];
+    const nextFloor=floor&&plankFloors(state,box,true)[0];
     if(nextFloor)sweep(group,blocks,'y',nextFloor.y-floor.y,LEVEL);
   }
   // A heavier, unburdened fish can shove a lighter one. Shove power is squared
@@ -369,7 +372,7 @@ export function step(state, input, dt) {
   }
   for(const box of state.boxes) {
     box.vy=Math.min(950,box.vy+PHYSICS.gravity*dt);
-    const dy=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box),...plankFloors(state,box)],'y',box.vy*dt,LEVEL);
+    const dy=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box),...plankFloors(state,box,true)],'y',box.vy*dt,LEVEL);
     if(Math.abs(dy-box.vy*dt)>0.00001)box.vy=0;
     if(box.y>LEVEL.height+TILE){
       const spawn={...box,...box.spawn};
