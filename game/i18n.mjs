@@ -58,6 +58,9 @@ const DICT = {
   'chip.box': ['箱子', 'Crate'],
   'chip.key': ['钥匙', 'Key'],
   'chip.balloonKey': ['气球钥匙', 'Balloon key'],
+  'chip.plankNeedsWeight': ['左端需要配重', 'Left end needs a counterweight'],
+  'chip.plankBalanced': ['配重有效 · 木板平稳', 'Counterweight set · stable'],
+  'chip.plankTipping': ['即将翻落 · {time} 秒', 'Tips in {time}s'],
   'goal.count': ['集合点 {n}/3', 'Checkpoint {n}/3'],
   'current.chip': ['{dir} 水流 · 总重 ≥ {min}', '{dir} Current · weight ≥ {min}'],
   'msg.currentStrong': [
@@ -69,7 +72,8 @@ const DICT = {
   'support.air': ['空中', 'in the air'],
   'support.start': ['起点平台', 'start platform'],
   'support.spawn': ['出生点', 'spawn'],
-  'support.swing': ['秋千', 'swing']
+  'support.swing': ['秋千', 'swing'],
+  'support.plank': ['配重木板', 'counterweight plank']
 };
 export function t(key, vars) {
   const row = DICT[key];
@@ -98,6 +102,7 @@ export function supportText(text, level) {
   if (text === '起点平台') return t('support.start');
   if (text === '出生点') return t('support.spawn');
   if (text === '秋千') return t('support.swing');
+  if (text === '配重木板') return t('support.plank');
   const fish = /^鱼 ([ABC])$/.exec(text);
   return fish ? `Fish ${fish[1]}` : text;
 }

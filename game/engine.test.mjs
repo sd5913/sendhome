@@ -19,7 +19,7 @@ test('movement, jumping, carrier load and contacts are identical in every map',(
  for(const {id} of read('index')){
   const s=createState(read(id)),[a,b,c]=s.fish;
   const floor=[...s.level.platforms].sort((p,q)=>q.width-p.width)[0];
-  s.currents=[]; // this test isolates movement/carrying from water currents
+  s.currents=[];s.boxes=[]; // isolate movement/carrying from other mechanisms
   b.x=floor.x+120;b.y=floor.y-b.height;a.x=b.x+10;a.y=b.y-a.height;c.x=floor.x;c.y=floor.y-c.height;
   s.selected=1;tick(s,1);const before=b.x;tick(s,30,{axis:1});
   assert.ok(Math.abs(b.x-before-45)<0.001);assert.equal(loadInfo(s,b).load,1);assert.equal(overlaps(a,b),false);
@@ -337,10 +337,68 @@ test('level 6: all three fish can ride, release with momentum and land with no f
  assert.equal(s.falls,0);
 });
 
+test('level 7: only a sufficient counterweight keeps the overhang solid',()=>{
+ const level=read('level-7');
+ const config=level.planks[0];
+ assert.throws(()=>validateLevel({...level,planks:[{...config,pivotX:config.x}]}),/Invalid counterweight plank/);
+ const s=createState(level),[a,b,c]=s.fish,[box]=s.boxes,[plank]=s.planks;
+ tick(s,1);
+ assert.ok(!plank.solid && plank.angle>0);
+ box.x=280;c.x=380;c.y=200;tick(s,1);
+ assert.equal(plank.solid,false,'the crate alone does not level the plank');
+ Object.assign(a,{x:230,y:plank.y-a.height});
+ Object.assign(b,{x:212,y:a.y-b.height});
+ tick(s,1);
+ assert.equal(plank.solid,false,'the two lighter fish and a crate do not suffice');
+ a.x=0;b.x=40;
+ Object.assign(c,{x:190,y:plank.y-c.height,vy:0});
+ tick(s,1);
+ assert.ok(plank.solid && plank.balanced);
+ c.x=380;
+ tick(s,90);
+ assert.ok(plank.solid && !plank.balanced && plank.timeLeft<plank.holdTime);
+ tick(s,180);
+ assert.ok(!plank.solid && plank.angle>0);
+});
+
+test('level 7: C sets the counterweight, both light fish cross and C follows before collapse',()=>{
+ const s=createState(read('level-7')),[plank]=s.planks,[box]=s.boxes;
+ const [, , c]=s.fish;
+ const go=(f,x,dash=false)=>{
+  for(let i=0;i<400 && f.x<x;i++)tick(s,1,{axis:1,dash});
+  assert.ok(f.x>=x,`fish ${f.id} reaches x=${x}`);
+ };
+ const jump=(f,x,dash=false)=>{
+  tick(s,1,{axis:1,dash,jump:true});
+  go(f,x,dash);
+ };
+ s.selected=2;
+ go(c,188);tick(s,1);
+ assert.ok(plank.balanced);
+ for(const id of [1,0]){
+  s.selected=id;
+  const fish=s.fish[id];
+  go(fish,91);jump(fish,395);
+  go(fish,804);
+  assert.equal(fish.support,'配重木板');
+  jump(fish,id===1?1068:1010,true);tick(s,115);
+  assert.ok(fish.arrived && plank.balanced);
+ }
+ s.selected=2;
+ jump(c,box.x-20,true);tick(s,105);
+ assert.equal(c.support,'箱子');
+ assert.ok(plank.balanced);
+ go(c,815,true);
+ assert.ok(!plank.balanced && plank.solid);
+ jump(c,1020,true);tick(s,140);
+ assert.ok(s.completed && !plank.solid);
+ assert.equal(s.falls,0);
+});
+
 test('deployment packages exactly one engine and app for every level',()=>{
  const dir=mkdtempSync(join(tmpdir(),'sendhome-shared-'));
  const output=join(dir,'site');const result=spawnSync('python3',['scripts/build_site.py',output],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
- assert.deepEqual(JSON.parse(readFileSync(join(output,'levels','level-6.json'))),read('level-6'));
+ for(const id of ['level-6','level-7'])assert.deepEqual(JSON.parse(readFileSync(join(output,'levels',id+'.json'))),read(id));
  const files=readdirSync(join(output,'game'));assert.equal(files.filter(f=>/^engine\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^app\..*\.mjs$/.test(f)).length,1);
  assert.deepEqual(readdirSync(join(output,'level-1')),['index.html']);assert.deepEqual(readdirSync(join(output,'game-whitebox')),['index.html']);
  const html=readFileSync(join(output,'game/index.html'),'utf8');assert.match(html,/app\.[0-9a-f]+\.mjs/);

@@ -8,6 +8,7 @@ export const PHYSICS = { gravity: 1500, jump: 600, speed: 180 };
 const SWING_LIMIT = 1; // maximum arc on either side, in radians
 const SWING_RATE = 1.65; // unloaded cycle rate in radians per second
 const SWING_MASS = 5; // effective inertia of the empty seat, in fish weight units
+const PLANK_TILT = 0.9; // angle of an unsupported board over the gap
 function placeSwing(swing) {
   swing.x=swing.pivotX+Math.sin(swing.angle)*swing.length-swing.width/2;
   swing.y=swing.pivotY+Math.cos(swing.angle)*swing.length;
@@ -20,13 +21,18 @@ const across = (a,b) => a.x < b.x+b.width && a.x+a.width > b.x;
 export function validateLevel(level) {
   if(!level || !Number.isFinite(level.width) || !Number.isFinite(level.height) || level.width<=0 || level.height<=0) throw Error('Invalid level dimensions');
   if(!Array.isArray(level.spawns) || level.spawns.length!==SPECS.length) throw Error('Three spawn points required');
-  const rects=[...(level.platforms||[]),level.goal,...(level.boxes||[]),...(level.plates||[]),...(level.keys||[]),...(level.doors||[]),...(level.currents||[])];
+  const rects=[...(level.platforms||[]),level.goal,...(level.boxes||[]),...(level.plates||[]),...(level.keys||[]),...(level.doors||[]),...(level.currents||[]),...(level.planks||[])];
   if(rects.some(p=>!p || !['x','y','width','height'].every(k=>Number.isFinite(p[k])) || p.width<=0 || p.height<=0)) throw Error('Invalid level rectangle');
   for(const c of level.currents||[]) if(!Number.isFinite(c.push)||!Number.isFinite(c.minWeight)) throw Error('Invalid current');
   for(const s of level.swings||[]) {
     if(!s || !['pivotX','pivotY','length','width','height'].every(k=>Number.isFinite(s[k])) ||
        s.length<=0 || s.width<=0 || s.height<=0 ||
        !Number.isFinite(s.arc) || s.arc<=0 || s.arc>SWING_LIMIT) throw Error('Invalid swing');
+  }
+  for(const p of level.planks||[]) {
+    if(!Number.isFinite(p.pivotX) || p.pivotX<=p.x || p.pivotX>=p.x+p.width ||
+       !Number.isFinite(p.minWeight) || p.minWeight<=0 ||
+       !Number.isFinite(p.holdTime) || p.holdTime<=0) throw Error('Invalid counterweight plank');
   }
   for(const k of level.keys||[]) if(k.motion && !['figure8'].includes(k.motion.type)) throw Error('Unknown key motion');
   for(const k of level.keys||[]) if(k.motion && !['cx','cy','ax','ay','period'].every(f=>Number.isFinite(k.motion[f]))) throw Error('Invalid key motion');
@@ -58,13 +64,14 @@ export function createState(level) {
     placeSwing(swing);
     return swing;
   });
-  return {level,swings,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
+  const planks=copy(level.planks).map(p=>({...p,angle:PLANK_TILT,timeLeft:0,balanced:false,solid:false,label:'配重木板'}));
+  return {level,swings,planks,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
     boxes:copy(level.boxes).map(b=>({...b,vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
     currents:copy(level.currents).map(c=>({...c,direction:c.direction||-1,minWeight:c.minWeight||4})),
     selected:0,elapsed:0,paused:false,completed:false,completedLevels:0,falls:0,message:level.help};
 }
-function solids(state) {return [...state.level.platforms,...state.swings,...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
-const onSwing = (body, swing) => body.vy>=0 && across(body,swing) && Math.abs(body.y+body.height-swing.y)<0.1;
+function solids(state) {return [...state.level.platforms,...state.swings,...state.planks.filter(p=>p.solid),...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
+const onSurface = (body, surface) => body.vy>=0 && across(body,surface) && Math.abs(body.y+body.height-surface.y)<0.1;
 function mechanisms(state) {
   const parents=contacts(state.fish);
   for(const p of state.plates) {
@@ -127,9 +134,9 @@ function sweep(group, obstacles, axis, delta, level) {
 function advanceSwings(state, parents, active, dt) {
   let activeSeat=null;
   for(const seat of state.swings) {
-    const fish=state.fish.filter(f=>!parents.has(f)&&onSwing(f,seat)).flatMap(f=>passengers(f,parents));
-    const boxes=state.boxes.filter(b=>onSwing(b,seat));
-    const boxRiders=state.fish.filter(f=>!parents.has(f)&&boxes.some(b=>onSwing(f,b))).flatMap(f=>passengers(f,parents));
+    const fish=state.fish.filter(f=>!parents.has(f)&&onSurface(f,seat)).flatMap(f=>passengers(f,parents));
+    const boxes=state.boxes.filter(b=>onSurface(b,seat));
+    const boxRiders=state.fish.filter(f=>!parents.has(f)&&boxes.some(b=>onSurface(f,b))).flatMap(f=>passengers(f,parents));
     const riders=[...new Set([...fish,...boxRiders,...boxes])];
     if(riders.includes(active))activeSeat=seat;
     // A driven pendulum keeps its full arc. Load increases effective inertia:
@@ -160,12 +167,32 @@ function advanceSwings(state, parents, active, dt) {
   }
   return activeSeat;
 }
+// The shore supports the marked side even while the free end hangs down.
+// Count each grounded stack once, by the position of its base on that side.
+function updatePlanks(state, dt) {
+  if(!state.planks.length)return;
+  const parents=contacts(state.fish);
+  for(const plank of state.planks) {
+    const isCounterweight=body=>{
+      const center=body.x+body.width/2;
+      return center>=plank.x && center<plank.pivotX && onSurface(body,plank);
+    };
+    const boxes=state.boxes.filter(isCounterweight);
+    const bases=state.fish.filter(f=>!parents.has(f) && (isCounterweight(f)||boxes.some(b=>onSurface(f,b))));
+    const weight=[...boxes,...bases.flatMap(f=>passengers(f,parents))].reduce((sum,body)=>sum+body.weight,0);
+    plank.balanced=weight>=plank.minWeight;
+    plank.timeLeft=plank.balanced?plank.holdTime:Math.max(0,plank.timeLeft-dt);
+    plank.solid=plank.timeLeft>1e-7;
+    plank.angle=plank.solid?0:PLANK_TILT;
+  }
+}
 export function step(state, input, dt) {
   if (state.paused || state.completed) return;
   const LEVEL=state.level;
   state.elapsed += dt;
   for(const k of state.keys) if(k.motion&&!k.collected)placeKey(k,state.elapsed);
   mechanisms(state);
+  updatePlanks(state,dt);
   const active=state.fish[state.selected];
   const jumping=!!input.jump && active.grounded;
   const dash=input.dash?2:1;

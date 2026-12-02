@@ -27,6 +27,7 @@
 | 关卡 4 · 逆流渡桥 | 石桥上有强水流，轻鱼会被冲下悬崖；让 C 驮着 A 或 B 分批过桥 | [`levels/level-4.json`](levels/level-4.json) |
 | 关卡 5 · 叠罗汉取钥匙 | 钥匙挂在 8 字形摆动的气球上；把三条鱼叠起来，A 在气球降到低点时起跳 | [`levels/level-5.json`](levels/level-5.json) |
 | 关卡 6 · 荡过断崖 | 秋千自动往返，踏板上的总重量越大，摆动越慢。等秋千靠近时跳上去，再借势跳到对岸。 | [`levels/level-6.json`](levels/level-6.json) |
+| 关卡 7 · 配重搭桥 | C 把箱子推到木板左端并压住这一端，让 A、B 先过；C 最后在木板翻落前冲刺到板尖并起跳。 | [`levels/level-7.json`](levels/level-7.json) |
 | 机关测试场 | 推箱、压板、钥匙门、冲刺破门 | [`levels/mechanics-test.json`](levels/mechanics-test.json) |
 
 ### 操作
@@ -109,6 +110,7 @@ Three fish with different sizes, weights and speeds must work together through a
 | Level 4 · Against the Current | A strong current sweeps light fish off the bridge; C has to carry A or B across one at a time (total weight ≥ 4). |
 | Level 5 · Tower of Fish | The key hangs from a balloon drifting in a figure-8; stack all three fish and let A jump when the balloon dips to its lowest point. |
 | Level 6 · Swing Across | The swing moves on its own and slows with more weight on board. Time your jump onto the seat, then use its momentum to reach the far bank. |
+| Level 7 · Counterweight Bridge | Have C push the crate onto the left end of the plank and hold that end down while A and B cross. Then have C dash to the tip and jump before the plank tilts away. |
 | Mechanics Test | Crates, plates, key doors and dash-breaking in one sandbox. |
 
 ### Controls

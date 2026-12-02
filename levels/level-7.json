@@ -1,0 +1,23 @@
+{
+  "id": "level-7",
+  "title": "第七课，配重搭桥",
+  "title_en": "Lesson 7 · Counterweight Bridge",
+  "subtitle": "断崖太宽，跳不过去。用箱子和重鱼把伸出去的木板压平。",
+  "subtitle_en": "The gap is too wide to jump. Use a crate and a heavy fish to level the overhanging plank.",
+  "help": "用 C 把箱子推到左岸的配重区，自己也站进去。让 A、B 跳过配重，沿木板走到板尖，再冲刺跳向右岸。最后让 C 跳上箱顶，再按住 Shift 冲向板尖。一离开配重区就会倒计时，赶在木板翻落前起跳。",
+  "help_en": "Use C to push the crate onto the marked area and stand there too. Have A and B jump over the counterweights, walk to the tip, and dash-jump to the right bank. With C last, hop onto the crate, then hold Shift and dash toward the tip. Leaving the marked area starts the countdown. Jump from the tip before the plank falls.",
+  "width": 1152,
+  "height": 648,
+  "spawns": [{"x": 16, "y": 444}, {"x": 54, "y": 444}, {"x": 140, "y": 408}],
+  "platforms": [
+    {"x": 0, "y": 480, "width": 360, "height": 168, "label": "左岸", "label_en": "Left bank"},
+    {"x": 1008, "y": 480, "width": 144, "height": 168, "label": "右岸", "label_en": "Right bank"}
+  ],
+  "planks": [{"x": 216, "y": 480, "width": 612, "height": 14, "pivotX": 360, "minWeight": 9, "holdTime": 1.85}],
+  "boxes": [{"x": 212, "y": 444, "width": 36, "height": 36, "weight": 5, "force": 2}],
+  "goal": {"x": 1008, "y": 336, "width": 144, "height": 144},
+  "labels": [
+    {"x": 42, "y": 106, "text": "LV 7", "text_en": "LV 7"},
+    {"x": 218, "y": 330, "text": "配重区：箱子 + C", "text_en": "Counterweight: crate + C"}
+  ]
+}

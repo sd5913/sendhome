@@ -185,6 +185,52 @@ function drawSwing(s){
   }
   ctx.restore();
 }
+function drawPlank(p){
+  const {x,y,width,height,pivotX,solid,balanced,timeLeft}=p;
+  const angle=solid?0:p.angle;
+  const edge=!solid?'#d5a274':balanced?'#8fce83':'#f5bf60';
+  const left=x-pivotX;
+  ctx.save();ctx.translate(pivotX,y);ctx.rotate(angle);
+  const wood=ctx.createLinearGradient(0,0,0,height);
+  wood.addColorStop(0,'#b98557');wood.addColorStop(1,'#765037');
+  ctx.fillStyle=wood;ctx.strokeStyle='#51382e';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(left,0,width,height,Math.min(3,height/2));ctx.fill();ctx.stroke();
+  // The top edge changes colour as the board becomes safe, then starts to give way.
+  ctx.strokeStyle=edge;ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(left+width*0.02,1);ctx.lineTo(left+width*0.98,1);ctx.stroke();
+  ctx.strokeStyle='#6d4935';ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(left+width*0.09,height*0.44);ctx.lineTo(left+width*0.35,height*0.52);ctx.lineTo(left+width*0.64,height*0.42);
+  ctx.moveTo(left+width*0.42,height*0.77);ctx.lineTo(left+width*0.86,height*0.68);ctx.stroke();
+  // Diagonal brass marks identify the counterweight side of the hinge.
+  const weightWidth=pivotX-x;
+  if(weightWidth>0){
+    const n=Math.max(1,Math.round(weightWidth/15)),stride=weightWidth/n;
+    ctx.strokeStyle='#f2cc86';ctx.lineWidth=1.5;ctx.beginPath();
+    for(let i=0;i<n;i++){
+      const mark=left+(i+0.5)*stride;
+      ctx.moveTo(mark-stride*0.18,height*0.76);ctx.lineTo(mark+stride*0.18,height*0.28);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Fixed brass pin marks the hinge; the board rotates around its top surface.
+  ctx.fillStyle='#d8b478';ctx.strokeStyle='#5b4537';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(pivotX,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#5b4537';ctx.beginPath();ctx.arc(pivotX,y,1.5,0,Math.PI*2);ctx.fill();
+
+  // Put the chip under the projecting end, away from the crate and the jump path.
+  const drop=Math.sin(angle),gap=height+29;
+  const arm=(x+width-pivotX)*0.58;
+  // When the plank drops toward the bottom of the camera, follow it only as far as the chip fits.
+  const anchor=drop>0?Math.min(arm,Math.max(0,(cameraY+canvas.height-12-y-gap)/drop)):arm;
+  const labelX=pivotX+anchor*Math.cos(angle),labelY=y+anchor*drop+gap;
+  if(labelX<cameraX-40||labelX>cameraX+canvas.width+40||labelY<cameraY+16||labelY>cameraY+canvas.height-8)return;
+  const label=!solid?t('chip.plankNeedsWeight'):balanced?t('chip.plankBalanced'):
+    t('chip.plankTipping',{time:(Math.ceil(Math.max(0,timeLeft)*10)/10).toFixed(1)});
+  chip(label,labelX,labelY,13,!solid?'#694a35':balanced?'#2f6b4d':'#8c4d16','center');
+}
 function render(dt=0){
   const active=state.fish[state.selected];
   const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
@@ -224,6 +270,7 @@ function render(dt=0){
     ctx.fillStyle='#7cc04a';ctx.beginPath();ctx.roundRect(p.x,p.y,p.width,Math.min(9,p.height),5);ctx.fill();
     ctx.strokeStyle='#2f4a6f';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(p.x,p.y,p.width,p.height,6);ctx.stroke();
   }
+  for(const plank of state.planks||[])drawPlank(plank);
   for(const p of state.plates){
     ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
     ctx.fillRect(p.x,p.y,p.width,p.height);
