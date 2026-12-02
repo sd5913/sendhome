@@ -8,6 +8,7 @@ test('LAN rooms require the password, assign roles, and restrict host snapshots'
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   const address=server.address();
   const base=`http://127.0.0.1:${address.port}`;
+  const health=await fetch(`${base}/api/health`);assert.equal(health.status,200);assert.deepEqual(await health.json(),{service:'sendhome-lan',ok:true});
   const page=await fetch(`${base}/game/`);
   assert.equal(page.status,200);
   assert.match(await page.text(),/id="lan-create"/);

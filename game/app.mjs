@@ -1,3 +1,4 @@
+import {requestLan} from './lan.mjs?v=shared-1';
 import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-1';
 import { TILE, SPECS, createState, step, loadInfo, fishAt } from './engine.mjs?v=shared-1';
 import {getLang,setLang,t,applyStatic,levelText,catalogTitle,labelText,fishName,fishMeta,supportText,translateMessage} from './i18n.mjs?v=shared-1';
@@ -102,16 +103,14 @@ const lanPanel=document.getElementById('lan-panel');
 const lanToggle=document.getElementById('lan-toggle');
 const lanStatus=document.getElementById('lan-status');
 const setLanStatus=message=>{lanStatus.textContent=message;};
-lanToggle.onclick=()=>{lanPanel.hidden=!lanPanel.hidden;};
+lanToggle.onclick=async()=>{
+  lanPanel.hidden=!lanPanel.hidden;
+  if(lanPanel.hidden||lanSession)return;
+  try{const result=await requestLan('/api/health',{lang:getLang()});if(result.service!=='sendhome-lan')throw Error(getLang()==='en'?'Not a sendhome LAN server':'当前地址不是 sendhome 联机服务器');setLanStatus(getLang()==='en'?'LAN server ready. Create or join a room.':'联机服务器可用，可以创建或加入房间。');}
+  catch(error){setLanStatus(error.message);}
+};
 async function lanRequest(path,{method='POST',data,session=lanSession}={}){
-  const headers={};
-  if(data!==undefined)headers['Content-Type']='application/json';
-  if(session)headers.Authorization='Bearer '+session.token;
-  const response=await fetch(path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});
-  let result;
-  try{result=await response.json();}catch{throw Error('服务器返回了无法识别的响应');}
-  if(!response.ok)throw Error(result.error||`服务器错误 (${response.status})`);
-  return result;
+  return requestLan(path,{method,data,session,lang:getLang()});
 }
 function enterLanRoom(session){
   lanSession=session;lanRole=session.role;lanHost=lanRole===0;state.selected=lanRole;

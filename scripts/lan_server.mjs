@@ -1,5 +1,6 @@
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import http from 'node:http';
+import {networkInterfaces} from 'node:os';
 import {readFile,stat} from 'node:fs/promises';
 import {extname,join,normalize,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -45,6 +46,7 @@ export function createLanServer(){
     if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
     const url=new URL(req.url,'http://lan.local');
     try{
+      if(req.method==='GET'&&url.pathname==='/api/health')return send(res,200,{service:'sendhome-lan',ok:true});
       if(req.method==='POST'&&url.pathname==='/api/rooms/create'){
         const data=await readJson(req);
         const password=String(data.password||'');
@@ -124,5 +126,11 @@ export function createLanServer(){
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const port=Number(process.env.PORT)||8080;
-  createLanServer().listen(port,'0.0.0.0',()=>console.log(`局域网服务器已启动：http://localhost:${port}/game/`));
+  const server=createLanServer();
+  server.on('error',error=>{console.error(error.code==='EADDRINUSE'?`端口 ${port} 已被占用，请停止占用该端口的程序或设置 PORT 使用另一端口。`:error.message);process.exitCode=1;});
+  server.listen(port,'0.0.0.0',()=>{
+    console.log(`主机本机：http://localhost:${port}/game/`);
+    for(const list of Object.values(networkInterfaces()))for(const address of list||[])if(address.family==='IPv4'&&!address.internal)console.log(`同一局域网的队友打开：http://${address.address}:${port}/game/`);
+    console.log('所有人须打开主机地址；GitHub Pages 和 Python 静态服务器只支持单机。保持此终端运行。');
+  });
 }

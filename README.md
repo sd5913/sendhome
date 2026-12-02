@@ -47,6 +47,13 @@
 
 ### 三台电脑局域网联机
 
+**GitHub Pages 在线试玩和 `python3 -m http.server` 只提供静态文件，不能创建联机房间。必须使用下面的 Node.js 服务，所有人从该主机打开游戏。**
+
+启动后终端会显示“同一局域网的队友打开”的 IP 地址；`localhost` 和 `127.0.0.1` 只能指向各自电脑，不能发给队友当主机地址。服务检查地址是 `http://主机IP:8080/api/health`，正常显示 `{"service":"sendhome-lan","ok":true}`。若主机自身检查也失败，先确认服务是否启动；主机可用但队友打不开时，再检查 Wi-Fi、主机地址、端口、防火墙或访客网络隔离。页面打开联机面板时会自动检查房间服务，请求超过 4 秒会提示超时。
+
+跨平台启动命令：`node scripts/lan_server.mjs`（需安装 Node.js，并在仓库根目录执行）。
+
+
 所有电脑连接到同一个 Wi‑Fi。主机电脑在项目目录运行：
 
 ```powershell
@@ -74,7 +81,7 @@ node scripts\lan_server.mjs
 ### 测试
 
 ```sh
-node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs scripts/lan_server.test.mjs
+node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs game/lan.test.mjs scripts/lan_server.test.mjs
 ```
 
 覆盖关卡数据校验、三鱼移动与承载、推箱/压板/钥匙/撞门、负重跳跃、关卡 2 与关卡 3 的完整机关流程、局域网密码房间与角色分配、部署打包等。
@@ -133,6 +140,9 @@ Three fish with different sizes, weights and speeds must work together through a
 
 ### LAN co-op
 
+GitHub Pages and Python static previews cannot host rooms. Run the Node LAN server and open its printed LAN IP URL on every computer. `localhost` on a teammate’s computer points to that teammate, not the host. Check `/api/health` for `sendhome-lan`; the room panel now detects static hosting and reports timeouts.
+
+
 Connect all computers to the same Wi‑Fi. On the host, run `node scripts/lan_server.mjs` from the project directory. Find the host's Wi‑Fi IPv4 address with `ipconfig`; open `http://HOST-WIFI-IP:8080/game/` on all computers and select the same level. The host creates a room with a password of at least four characters. Other players enter that password to join; Fish B and Fish C are assigned automatically. The host browser runs the simulation. Allow inbound TCP port 8080 in the host firewall if needed.
 
 ### Architecture
@@ -155,7 +165,7 @@ A new ordinary level is just a new `levels/<id>.json` plus an entry in `levels/i
 ### Tests
 
 ```sh
-node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs scripts/lan_server.test.mjs
+node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs game/lan.test.mjs scripts/lan_server.test.mjs
 ```
 
 Covers level validation, fish movement and carrying, crate/plate/key/break-door mechanics, loaded jumps, the full level 2 and level 3 puzzle flows, LAN password rooms and role assignment, and the deployment package.
