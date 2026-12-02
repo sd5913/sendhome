@@ -12,10 +12,10 @@
   "height": 648,
   "spawns": [{"x": 20, "y": 468}, {"x": 70, "y": 468}, {"x": 165, "y": 432}],
   "platforms": [
-    {"x": 0, "y": 504, "width": 252, "height": 144, "label": "左岸", "label_en": "Left bank"},
-    {"x": 900, "y": 504, "width": 252, "height": 144, "label": "右岸", "label_en": "Right bank"}
+    {"art": "coral", "x": 0, "y": 504, "width": 252, "height": 144, "label": "左岸", "label_en": "Left bank"},
+    {"art": "shell", "x": 900, "y": 504, "width": 252, "height": 144, "label": "右岸", "label_en": "Right bank"}
   ],
-  "swings": [{"pivotX": 576, "pivotY": 170, "length": 360, "width": 108, "height": 14, "arc": 0.88}],
+  "swings": [{"art": "jellyfish", "pivotX": 576, "pivotY": 170, "length": 360, "width": 108, "height": 14, "arc": 0.88}],
   "goal": {"x": 900, "y": 342, "width": 252, "height": 162},
   "labels": [
     {"x": 42, "y": 106, "text": "LV 6", "text_en": "LV 6"},

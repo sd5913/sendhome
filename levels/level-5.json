@@ -23,6 +23,7 @@
   ],
   "platforms": [
     {
+      "art": "stone",
       "x": 36,
       "y": 0,
       "width": 36,
@@ -31,6 +32,7 @@
       "label_en": "Left wall"
     },
     {
+      "art": "stone",
       "x": 1080,
       "y": 0,
       "width": 36,
@@ -39,6 +41,7 @@
       "label_en": "Right wall"
     },
     {
+      "art": "shell",
       "x": 72,
       "y": 720,
       "width": 216,
@@ -47,6 +50,7 @@
       "label_en": "Ground"
     },
     {
+      "art": "jellyfish",
       "x": 288,
       "y": 648,
       "width": 252,
@@ -55,6 +59,7 @@
       "label_en": "Stone ledge"
     },
     {
+      "art": "coral",
       "x": 540,
       "y": 720,
       "width": 540,

@@ -1,6 +1,7 @@
+import {drawMarinePlatform} from './marine-terrain.mjs?v=shared-1';
 import {createShell} from './shell.mjs?v=shared-1';
 import {requestLan} from './lan.mjs?v=shared-1';
-import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-1';
+import {GameAudio,audioSnapshot,soundEvents,syncedSoundEvents} from './audio.mjs?v=shared-1';
 import { TILE, SPECS, createState, step, fishAt } from './engine.mjs?v=shared-1';
 import {getLang,setLang,t,applyStatic,levelText,catalogTitle,labelText,fishName,translateMessage} from './i18n.mjs?v=shared-1';
 // One colour per mechanism family: its trigger (key or plate) and its door share it.
@@ -70,18 +71,21 @@ async function start() {
     if(background!==defaultBackground)try{art.background=await loadImage(defaultBackground);}catch(fallback){console.warn(fallback.message);}
   }
   let terrainArt=null, terrainLayer=null;
-  if(new URLSearchParams(location.search).get('terrain')!=='classic'){
-    const theme=['reef','sand','coral','deep','ice'].includes(LEVEL.terrainTheme)?LEVEL.terrainTheme:'reef';
+  const terrainMode=new URLSearchParams(location.search).get('terrain');
+  const theme=['reef','sand','coral','deep','ice'].includes(LEVEL.terrainTheme)?LEVEL.terrainTheme:'reef';
+  const livingTerrain=terrainMode!=='classic'&&terrainMode!=='stone';
+  const marineSeats=new Map();
+  if(terrainMode!=='classic'){
     const files={body:theme+'-body',top:theme+'-top',stone:theme+'-stone',wood:'wood-board',
       wave:'current-wave',coral:'coral-decal',star:'star-decal'};
     try{
       terrainArt=Object.fromEntries(await Promise.all(Object.entries(files).map(
         async ([key,file])=>[key,await loadImage('art/terrain-v1/'+file+'.png')]
       )));
-      terrainLayer=bakeTerrain(LEVEL.platforms,LEVEL.width,LEVEL.height,terrainArt);
     }catch(error){
-      console.warn(error.message,'— using classic terrain');
+      console.warn(error.message,'— stone texture unavailable');
     }
+    terrainLayer=bakeTerrain(LEVEL.platforms,LEVEL.width,LEVEL.height,terrainArt,livingTerrain?theme:null);
   }
   document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
   document.getElementById('title').textContent=levelText(LEVEL,'title');
@@ -203,6 +207,7 @@ function updateLanState(data){
     applyLanInterpolation(now);
     lanVisualFrom=captureLanPositions(state);
     const snapshot=data.snapshot;
+    if(lanVisualTo&&shell?.screen==='game')for(const event of syncedSoundEvents(audioSnapshot(state),snapshot))audio.play(event);
     snapshot.level=LEVEL;
     snapshot.selected=lanRole;
     state=snapshot;
@@ -301,15 +306,42 @@ canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();select(id);canvas.focus({preventScroll:true});
 });
 function text(s,x,y,size=16,color='#536b70',align='left'){ctx.fillStyle=color;ctx.font=`${size}px system-ui`;ctx.textAlign=align;ctx.fillText(s,x,y);}
-// Text prompt with a soft dialog-like plate behind it, so labels stay readable on the art.
+// Warm ink on a little torn-edge paper tag. Keep high contrast over bright art.
 function chip(s,x,y,size=13,color='#23414d',align='left'){
+  ctx.save();
   ctx.font=`${size}px system-ui`;ctx.textAlign=align;
-  const w=ctx.measureText(s).width,pad=7,left=align==='center'?x-w/2-pad:align==='right'?x-w-pad:x-pad;
-  // Keep a chip inside the visible camera window.
+  const w=ctx.measureText(s).width,pad=8,left=align==='center'?x-w/2-pad:align==='right'?x-w-pad:x-pad;
   const clamped=Math.max(cameraX+4,Math.min(cameraX+canvas.width-4-w-pad*2,left));
-  ctx.fillStyle='#fdfbf3e8';ctx.strokeStyle='#2f4a6f33';ctx.lineWidth=1;
-  ctx.beginPath();ctx.roundRect(clamped,y-size-3,w+pad*2,size+10,7);ctx.fill();ctx.stroke();
+  const top=y-size-3,right=clamped+w+pad*2,bottom=y+7;
+  ctx.fillStyle='#fff2d8';ctx.strokeStyle='#876e56bf';ctx.lineWidth=1;ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(clamped+3,top);ctx.lineTo(right-4,top+1);ctx.lineTo(right,top+5);
+  ctx.lineTo(right-1,bottom-4);ctx.lineTo(right-5,bottom-1);ctx.lineTo(clamped+4,bottom);
+  ctx.lineTo(clamped,bottom-4);ctx.lineTo(clamped+1,top+4);ctx.closePath();
+  ctx.fill();ctx.stroke();
   text(s,clamped+pad,y,size,color,'left');
+  ctx.restore();
+}
+// Original tide-bloom shapes in the far water, static and lower contrast than props.
+const tideBlooms=[[.13,.23,23,.3,6,'#b2ebe0'],[.37,.12,15,.7,5,'#ffe3b2'],[.63,.24,34,.13,5,'#8de1db'],[.88,.14,26,.55,6,'#b1ecde']];
+function drawTideBlooms(){
+  ctx.save();ctx.globalAlpha=.27;ctx.lineCap='round';
+  for(const [x,y,r,rotation,petals,ink] of tideBlooms){
+    ctx.save();ctx.translate(canvas.width*x,canvas.height*y);ctx.rotate(rotation);
+    const scale=Math.min(canvas.width,canvas.height)/800;
+    ctx.scale(scale,scale);
+    ctx.lineWidth=2.8;ctx.strokeStyle=ink;
+    ctx.beginPath();
+    for(let i=0;i<petals;i++){
+      ctx.moveTo(0,-r*.2);
+      ctx.bezierCurveTo(-r*.58,-r*.6,-r*.25,-r*1.13,0,-r);
+      ctx.bezierCurveTo(r*.48,-r*1.02,r*.48,-r*.47,0,-r*.2);
+      ctx.rotate(2*Math.PI/petals);
+    }
+    ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,r*.13,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
 }
 // Build exposed edges from the union of the collision rectangles. This joins
 // touching stages even when their dimensions are not multiples of TILE.
@@ -338,10 +370,22 @@ function terrainEdges(platforms){
   return edges;
 }
 
-function bakeTerrain(platforms,width,height,sprites){
+function bakeTerrain(platforms,width,height,sprites,marineTheme){
   const layer=document.createElement('canvas');
   layer.width=width;layer.height=height;
   const paint=layer.getContext('2d');
+  const marine=marineTheme?platforms.filter(p=>p.art&&p.art!=='stone'):[];
+  const structural=marineTheme?platforms.filter(p=>!p.art||p.art==='stone'):platforms;
+  function paintMarine(){
+    for(const p of marine)drawMarinePlatform(paint,p,p.art,{depth:marineTheme});
+  }
+  if(!sprites){
+    for(const p of structural){
+      paint.fillStyle='#3c6474';paint.fillRect(p.x,p.y,p.width,p.height);
+      paint.fillStyle='#b6dbcd';paint.fillRect(p.x,p.y,p.width,Math.min(4,p.height));
+    }
+    paintMarine();return layer;
+  }
   const {body,top,stone,coral,star}=sprites;
   const worldScale=4*TILE/body.width;
   const pattern=(image,repeat)=>{
@@ -350,8 +394,8 @@ function bakeTerrain(platforms,width,height,sprites){
     return result;
   };
   const faces=[],stones=[];
-  for(const p of platforms){
-    const isolated=!platforms.some(other=>other!==p&&
+  for(const p of structural){
+    const isolated=!structural.some(other=>other!==p&&
       other.x<=p.x+p.width&&other.x+other.width>=p.x&&
       other.y<=p.y+p.height&&other.y+other.height>=p.y);
     (isolated&&p.width<=2*TILE&&p.height<=TILE?stones:faces).push(p);
@@ -389,6 +433,7 @@ function bakeTerrain(platforms,width,height,sprites){
   }
   paint.restore();
   for(const p of stones)paint.drawImage(stone,p.x,p.y,p.width,p.height);
+  paintMarine();
   return layer;
 }
 
@@ -443,6 +488,19 @@ function drawCurrent(c){
   chip(t('current.chip',{dir:direction<0?'←':'→',min:c.minWeight}),x+10,y+18,13,'#1d5f78');
 }
 
+// Bake moving platform art once at local coordinates, then follow the physics rectangle.
+function drawMarineSeat(p){
+  if(!livingTerrain||!p.art)return false;
+  const key=p.art+':'+p.width+':'+p.height;
+  let seat=marineSeats.get(key);
+  if(!seat){
+    seat=document.createElement('canvas');seat.width=Math.ceil(p.width);seat.height=Math.ceil(p.height+72);
+    drawMarinePlatform(seat.getContext('2d'),{x:0,y:0,width:p.width,height:p.height},p.art,{depth:theme});
+    marineSeats.set(key,seat);
+  }
+  ctx.drawImage(seat,p.x,p.y);return true;
+}
+
 function drawSwing(s){
   const {pivotX,pivotY,x,y,width,height}=s;
   const center=x+width/2, ropeGap=width*0.4;
@@ -470,7 +528,7 @@ function drawSwing(s){
     ctx.fillStyle='#425f64';ctx.beginPath();ctx.arc(anchor,pivotY,2.5,0,Math.PI*2);ctx.fill();
   }
 
-  if(!drawTimber(x,y,width,height)){
+  if(!drawMarineSeat(s)&&!drawTimber(x,y,width,height)){
     const wood=ctx.createLinearGradient(0,y,0,y+height);
     wood.addColorStop(0,'#daa778');wood.addColorStop(1,'#805239');
     ctx.fillStyle=wood;ctx.strokeStyle='#4d3937';ctx.lineWidth=2;
@@ -562,36 +620,187 @@ function drawCrateTower({baseX,baseY,width,height,count,crateHeight,angle,collap
   }
   ctx.restore();
 }
-function drawPlatePlatform({x,y,width,height,active}){
-  ctx.save();ctx.lineWidth=2;
-  if(active){
-    ctx.fillStyle=MECH.plate;ctx.strokeStyle='#214d45';
-    ctx.beginPath();ctx.roundRect(x,y,width,height,4);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#8fe3b4';ctx.fillRect(x+2,y+1,Math.max(0,width-4),Math.min(4,height*0.4));
-  }else{
-    // Only show a short, hollow housing on the destination side, not a standable span.
-    const housing=Math.min(28,width);
-    ctx.strokeStyle='#214d45';ctx.setLineDash([4,3]);
-    ctx.strokeRect(x+width-housing,y,housing,height);
+// The same sea-glass fan seal appears on the trigger, its lock, and the
+// receiving platform. Open states leave the route itself visually empty.
+const seaGlass={ink:'#173d52',deep:'#21677c',blue:'#4eb0ba',mint:'#8be0d4',pearl:'#efffe8'};
+function pressureCrest(x,y,size,lit=false){
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+  ctx.lineJoin='round';ctx.lineCap='round';ctx.lineWidth=.062;
+  ctx.beginPath();ctx.moveTo(0,.34);
+  ctx.bezierCurveTo(-.11,.34,-.35,.13,-.39,-.06);
+  ctx.bezierCurveTo(-.43,-.21,-.33,-.32,-.24,-.30);
+  ctx.quadraticCurveTo(-.16,-.44,-.07,-.35);
+  ctx.quadraticCurveTo(0,-.47,.08,-.35);
+  ctx.quadraticCurveTo(.18,-.42,.24,-.30);
+  ctx.bezierCurveTo(.34,-.33,.43,-.21,.39,-.06);
+  ctx.bezierCurveTo(.35,.13,.13,.34,0,.34);ctx.closePath();
+  ctx.fillStyle=lit?seaGlass.mint:seaGlass.deep;
+  ctx.strokeStyle=seaGlass.pearl;ctx.fill();ctx.stroke();
+  ctx.strokeStyle=lit?seaGlass.ink:seaGlass.mint;ctx.lineWidth=.045;
+  ctx.beginPath();
+  for(const [lx,ly,mx,my] of [[-.29,-.20,-.14,.11],[-.15,-.31,-.065,.06],[0,-.35,0,.06],[.15,-.31,.065,.06],[.29,-.20,.14,.11]]){
+    ctx.moveTo(lx,ly);ctx.quadraticCurveTo(mx,my,0,.27);
   }
+  ctx.stroke();ctx.restore();
+}
+function drawPlatePlatform(p){
+  const {x,y,width,height,active}=p, housing=Math.min(28,width);
+  const surfaced=active&&drawMarineSeat(p);
+  ctx.save();ctx.lineWidth=2;ctx.strokeStyle=seaGlass.ink;
+  if(active&&!surfaced){
+    ctx.fillStyle=seaGlass.deep;
+    ctx.beginPath();ctx.roundRect(x,y,width,height,4);ctx.fill();ctx.stroke();
+    ctx.fillStyle=seaGlass.mint;ctx.fillRect(x+2,y+1,Math.max(0,width-4),Math.min(4,height*.4));
+  }
+  if(!active){
+    // Draw the receiving socket only. An empty span cannot be mistaken for a ledge.
+    ctx.fillStyle=seaGlass.deep;
+    ctx.beginPath();ctx.roundRect(x+width-housing,y,housing,height,3);ctx.fill();ctx.stroke();
+  }
+  pressureCrest(x+width-housing/2,y+height/2,Math.min(15,height*.9),active);
   ctx.restore();
   if(!active)chip(t('chip.platformRetracted'),x+width,y+height+18,13,'#2d5a6b','right');
 }
-function drawPlate(p, stepButton=false){
-  if(stepButton){
-    const bottom=p.y+p.height;
-    const capHeight=p.on?8:13;
-    ctx.fillStyle='#143b42';
-    ctx.beginPath();ctx.roundRect(p.x,bottom-4,p.width,7,3);ctx.fill();
-    ctx.fillStyle=p.on?'#90efae':'#ffb35c';ctx.strokeStyle='#183d45';ctx.lineWidth=2;
-    ctx.beginPath();ctx.roundRect(p.x+3,bottom-3-capHeight,p.width-6,capHeight,4);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#ffffffa0';ctx.fillRect(p.x+9,bottom-1-capHeight,p.width-18,2);
-    return;
+// Silhouettes supplement colour so the link is readable at a glance.
+function mechanismMark(type,x,y,size){
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);ctx.lineWidth=.11;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();
+  if(type==='key'){
+    ctx.arc(-.21,0,.21,0,Math.PI*2);
+    ctx.moveTo(0,0);ctx.lineTo(.42,0);ctx.lineTo(.42,.17);
+    ctx.moveTo(.23,0);ctx.lineTo(.23,.14);
+  }else{
+    ctx.moveTo(-.11,-.39);ctx.lineTo(-.25,-.05);ctx.lineTo(.14,-.09);
+    ctx.lineTo(-.05,.38);ctx.lineTo(.26,.05);
   }
-  ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
-  ctx.fillRect(p.x,p.y,p.width,p.height);
-  ctx.strokeStyle='#123a4a';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.width-2,p.height-2);
-  chip(`${p.weight} / ${p.threshold}`,p.x,p.y-8,13,p.on?'#2f6b4d':'#2d5a6b');
+  ctx.stroke();ctx.restore();
+}
+function drawCrate(b){
+  const {x,y,width:w,height:h}=b;
+  const inset=Math.min(w,h)*.15;
+  if(!drawTimber(x,y,w,h)){
+    const wood=ctx.createLinearGradient(x,y,x,y+h);
+    wood.addColorStop(0,'#c89d70');wood.addColorStop(1,'#816047');
+    ctx.fillStyle=wood;ctx.beginPath();ctx.roundRect(x,y,w,h,3);ctx.fill();
+  }
+  ctx.save();
+  ctx.strokeStyle='#513b3b';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(x+1,y+1,w-2,h-2,3);ctx.stroke();
+  ctx.strokeStyle='#eed1a0a0';ctx.lineWidth=1.5;ctx.strokeRect(x+inset,y+inset,w-2*inset,h-2*inset);
+  ctx.strokeStyle='#593c30c9';ctx.lineWidth=Math.max(2,inset*.4);
+  ctx.beginPath();ctx.moveTo(x+inset,y+h-inset);ctx.lineTo(x+w-inset,y+inset);ctx.stroke();
+  ctx.fillStyle='#f5d7a0';
+  for(const px of [x+inset,x+w-inset])for(const py of [y+inset,y+h-inset]){
+    ctx.beginPath();ctx.arc(px,py,1.5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+  if(!b.hideLabel)chip(t('chip.box'),x,y-8,13,'#2d5a6b');
+}
+function drawPressureGate(d){
+  const {x,y,width:w,height:h,open}=d, cx=x+w/2, accent=seaGlass;
+  const rim=Math.min(8,w*.23,h*.22);
+  ctx.save();ctx.translate(x,y);ctx.lineJoin='round';
+  if(open){
+    // No panel remains across the walkable opening, just two lit side sockets.
+    for(const xx of [1,w-rim-1]){
+      ctx.fillStyle=accent.deep;
+      ctx.beginPath();ctx.roundRect(xx,2,rim,Math.min(h*.24,20),2);ctx.fill();
+      ctx.fillStyle=accent.mint;ctx.fillRect(xx+1,3,rim-2,2);
+    }
+  }else{
+    const glass=ctx.createLinearGradient(0,0,w,h);
+    glass.addColorStop(0,accent.mint);glass.addColorStop(.39,accent.blue);glass.addColorStop(1,accent.deep);
+    // A heavy outline and tinted full panel are clearly solid while closed.
+    ctx.fillStyle=glass;ctx.strokeStyle=accent.ink;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(1,1,w-2,h-2,[Math.min(11,rim+2),Math.min(11,rim+2),3,3]);ctx.fill();ctx.stroke();
+    ctx.fillStyle=accent.ink;ctx.globalAlpha=.26;
+    ctx.fillRect(2,h-rim-2,w-4,rim);ctx.globalAlpha=1;
+    ctx.strokeStyle=accent.pearl;ctx.lineWidth=1.15;
+    for(const percent of [.22,.37,.63,.78]){
+      ctx.beginPath();ctx.moveTo(w*percent,rim);
+      ctx.quadraticCurveTo(w*percent,h*.55,w*(.5+(percent-.5)*.55),h-rim);
+      ctx.globalAlpha=.41;ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle=accent.ink;ctx.strokeStyle=accent.mint;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(w/2,h*.53,w*.35,0,Math.PI*2);ctx.fill();ctx.stroke();
+    pressureCrest(w/2,h*.53,w*.66);
+  }
+  ctx.restore();
+  if(!open)chip(t('chip.plateDoor'),cx,y-12,13,'#244d60','center');
+}
+function drawDoor(d){
+  const {x,y,width:w,height:h,type,open,broken}=d;
+  if(broken)return;
+  if(type==='plate'){drawPressureGate(d);return;}
+  ctx.save();
+  const ink='#253c47',accent=MECH[type]||MECH.break;
+  const inset=Math.min(w*.17,h*.15,8);
+  if(open){
+    // Hinges stay at the sides. No faint slab to mistake for a wall.
+    ctx.fillStyle='#c3efd5';ctx.globalAlpha=.73;
+    for(const px of [x+2,x+w-5])for(const py of [y+3,y+h-8])
+      ctx.fillRect(px,py,3,5);
+    ctx.restore();return;
+  }
+  const finish=ctx.createLinearGradient(x,y,x+w,y+h);
+  finish.addColorStop(0,accent);finish.addColorStop(1,ink);
+  ctx.fillStyle=finish;ctx.strokeStyle=ink;ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(x+1,y+1,w-2,h-2,4);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#fff5c56b';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(x+inset,y+inset,w-2*inset,h-2*inset,3);ctx.stroke();
+  const mx=x+w/2,my=y+h/2,disc=Math.min(w,h)*.31;
+  ctx.fillStyle='#243744';ctx.strokeStyle=accent;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(mx,my,disc,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#ffefcf';mechanismMark(type,mx,my,disc*1.75);
+  ctx.restore();
+  chip(type==='key'?t('chip.keyDoor'):t('chip.breakDoor'),x,y-12,13,'#2d5a6b');
+}
+function drawPlate(p, stepButton=false){
+  const {x,y,width:w,height:h,on}=p, bottom=y+h, mx=x+w/2;
+  const capHeight=h*(on?.43:.7), capY=on?y+h*.27:y+.5;
+  ctx.save();ctx.lineJoin='round';
+  ctx.fillStyle=seaGlass.ink;
+  ctx.beginPath();ctx.roundRect(x,bottom-h*.43,w,h*.43,3);ctx.fill();
+  const glass=ctx.createLinearGradient(0,capY,0,bottom);
+  glass.addColorStop(0,on?seaGlass.pearl:seaGlass.mint);
+  glass.addColorStop(.45,on?seaGlass.mint:seaGlass.blue);
+  glass.addColorStop(1,seaGlass.deep);
+  ctx.fillStyle=glass;ctx.strokeStyle=seaGlass.ink;ctx.lineWidth=1.1;
+  ctx.beginPath();ctx.moveTo(x+2,capY+capHeight);
+  ctx.lineTo(x+w*.12,capY);ctx.lineTo(x+w*.88,capY);
+  ctx.lineTo(x+w-2,capY+capHeight);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle=on?seaGlass.pearl:'#247689';
+  for(const px of [x+w*.19,x+w*.81]){
+    ctx.beginPath();ctx.arc(px,capY+capHeight*.54,Math.min(2.3,h*.135),0,2*Math.PI);ctx.fill();
+  }
+  pressureCrest(mx,capY+capHeight*.58,Math.min(on?13:16,capHeight*1.42),on);
+  ctx.restore();
+  if(!stepButton)chip(`${p.weight} / ${p.threshold}`,mx,p.y-8,13,on?'#1e625f':'#2d5a6b','center');
+}
+function drawGoal(g){
+  const mx=g.x+g.width/2, floor=g.y+g.height;
+  ctx.save();
+  ctx.translate(mx,g.y+g.height*.57);
+  ctx.scale(g.width*.58,g.height*.64);
+  const aura=ctx.createRadialGradient(0,0,.13,0,0,1);
+  aura.addColorStop(0,'#fff1b066');aura.addColorStop(.58,'#ffdf9650');aura.addColorStop(1,'#ffe2a400');
+  ctx.fillStyle=aura;ctx.fillRect(-1,-1,2,2);
+  ctx.restore();
+  ctx.save();
+  // A soft floor accent marks the real gathering width, even when the door is narrower.
+  ctx.strokeStyle='#fff1b6b0';ctx.lineCap='round';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(g.x+3,floor-2);ctx.lineTo(g.x+g.width-3,floor-2);ctx.stroke();
+  if(art.door){
+    const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;
+    ctx.drawImage(art.door,mx-dw/2,floor-dh,dw,dh);
+  }else{
+    ctx.fillStyle='#c98c5c';ctx.strokeStyle='#fff3bb';ctx.lineWidth=3;
+    ctx.beginPath();ctx.roundRect(mx-g.width*.23,g.y+8,g.width*.46,g.height-10,[g.width*.23,g.width*.23,4,4]);ctx.fill();ctx.stroke();
+  }
+  ctx.restore();
+  chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),mx,g.y-12,14,'#26554e','center');
 }
 function render(dt=0){
   const active=state.fish[state.selected];
@@ -614,6 +823,7 @@ function render(dt=0){
     const width=img.width*scale,height=img.height*scale;
     ctx.drawImage(img,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
   }
+  drawTideBlooms();
   ctx.save();ctx.translate(-cameraX,-cameraY);
   if(terrainLayer)ctx.drawImage(terrainLayer,0,0);
   else for(const p of LEVEL.platforms){
@@ -629,17 +839,10 @@ function render(dt=0){
   for(const seesaw of state.seesaws||[])drawSeesaw(seesaw);
   for(const platform of state.platePlatforms||[])drawPlatePlatform(platform);
   for(const tower of state.crateTowers||[])drawCrateTower(tower);
-  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);if(!b.hideLabel)chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
-  for(const d of state.doors){
-    if(d.open)continue;
-    ctx.fillStyle=MECH[d.type]||MECH.break;
-    ctx.fillRect(d.x,d.y,d.width,d.height);
-    ctx.fillStyle='#00000026';ctx.fillRect(d.x+5,d.y+10,d.width-10,d.height-20);
-    chip(d.type==='plate'?t('chip.plateDoor'):d.type==='key'?t('chip.keyDoor'):t('chip.breakDoor'),d.x,d.y-12,13,'#2d5a6b');
-  }
+  for(const b of state.boxes)drawCrate(b);
+  for(const d of state.doors)drawDoor(d);
   for(const k of state.keys){
     if(k.collected)continue;
-    ctx.fillStyle=MECH.key;ctx.fillRect(k.x,k.y,k.width,k.height);
     if(k.motion){
       // Balloon above the floating key, with a string down to it.
       const cx=k.x+k.width/2, balloonY=k.y-52;
@@ -653,12 +856,14 @@ function render(dt=0){
     }else{
       chip(t('chip.key'),k.x,k.y-8,13,'#2d5a6b');
     }
+    const mx=k.x+k.width/2,my=k.y+k.height*.52,size=Math.min(k.width,k.height);
+    ctx.save();ctx.translate(mx,my);ctx.rotate(-Math.PI*.28);
+    ctx.strokeStyle='#513d2d';mechanismMark('key',1,1,size*1.05);
+    ctx.strokeStyle='#ffdf83';mechanismMark('key',0,0,size);
+    ctx.strokeStyle='#fff9ce';mechanismMark('key',-.5,-.5,size*.84);
+    ctx.restore();
   }
-  const g=LEVEL.goal;
-  ctx.save();ctx.globalAlpha=0.4;ctx.strokeStyle='#cd6853';ctx.setLineDash([6,5]);ctx.strokeRect(g.x,g.y,g.width,g.height);ctx.restore();
-  if(art.door){const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;ctx.drawImage(art.door,g.x+(g.width-dw)/2,g.y+g.height-dh,dw,dh);}
-  else{ctx.fillStyle='#db8363';ctx.fillRect(g.x,g.y+g.height-8,g.width,8);}
-  chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),g.x+g.width/2,g.y-12,14,'#1f4c5c','center');
+  drawGoal(LEVEL.goal);
   const stepButtons=new Set(state.platePlatforms.map(p=>p.plateId));
   for(const p of state.plates)if(!stepButtons.has(p.id))drawPlate(p);
   // Keep the swing behind fish sprites and the active selection outline.

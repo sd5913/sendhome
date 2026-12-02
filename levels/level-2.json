@@ -2,7 +2,7 @@
   "id": "level-2",
   "title": "第二课，钥匙与重量",
   "subtitle": "一条鱼被困在房间里。拿到钥匙打开地面的门，再用两条鱼一起压住压板，放它出来。",
-  "help": "地面上的钥匙打开绿色钥匙门。压板需要重量 3：A 只有 1，单独踩不动；B 背 A，或 A、B 一起站上去才够重。压板让房间的门打开，房间里那条鱼就能出来。三条鱼一起到右侧集合点。",
+  "help": "地面上的钥匙打开金色钥匙门。压板需要重量 3：A 只有 1，单独踩不动；B 背 A，或 A、B 一起站上去才够重。压板让房间的门打开，房间里那条鱼就能出来。三条鱼一起到右侧集合点。",
   "width": 1044,
   "height": 792,
   "spawns": [
@@ -21,6 +21,7 @@
   ],
   "platforms": [
     {
+      "art": "coral",
       "x": 36,
       "y": 576,
       "width": 972,
@@ -29,6 +30,7 @@
       "label_en": "Ground"
     },
     {
+      "art": "coral",
       "x": 360,
       "y": 468,
       "width": 36,
@@ -37,6 +39,7 @@
       "label_en": "Pillar"
     },
     {
+      "art": "stone",
       "x": 540,
       "y": 324,
       "width": 36,
@@ -45,6 +48,7 @@
       "label_en": "Room wall"
     },
     {
+      "art": "stone",
       "x": 540,
       "y": 216,
       "width": 36,
@@ -53,6 +57,7 @@
       "label_en": "Room wall"
     },
     {
+      "art": "shell",
       "x": 540,
       "y": 324,
       "width": 288,
@@ -61,6 +66,7 @@
       "label_en": "Room floor"
     },
     {
+      "art": "shell",
       "x": 540,
       "y": 180,
       "width": 288,
@@ -132,5 +138,5 @@
   ],
   "title_en": "Lesson 2 · Key & Weight",
   "subtitle_en": "One fish is locked in a room. Get the key, open the ground door, then weigh down the plate with two fish to free it.",
-  "help_en": "The key on the ground opens the green key door. The plate needs weight 3: A alone weighs 1 and cannot press it; B carrying A, or A and B together, is enough. The plate opens the room door so the fish inside can come out. Then all three meet at the checkpoint on the right."
+  "help_en": "The key on the ground opens the gold key door. The plate needs weight 3: A alone weighs 1 and cannot press it; B carrying A, or A and B together, is enough. The plate opens the room door so the fish inside can come out. Then all three meet at the checkpoint on the right."
 }

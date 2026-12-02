@@ -21,6 +21,7 @@
   ],
   "platforms": [
     {
+      "art": "shell",
       "x": 72,
       "y": 144,
       "width": 288,
@@ -29,6 +30,7 @@
       "label_en": "Roof"
     },
     {
+      "art": "stone",
       "x": 72,
       "y": 144,
       "width": 72,
@@ -37,6 +39,7 @@
       "label_en": "Room wall"
     },
     {
+      "art": "shell",
       "x": 72,
       "y": 360,
       "width": 540,
@@ -45,6 +48,7 @@
       "label_en": "Room floor"
     },
     {
+      "art": "stone",
       "x": 324,
       "y": 180,
       "width": 36,
@@ -53,6 +57,7 @@
       "label_en": "Room wall"
     },
     {
+      "art": "coral",
       "x": 576,
       "y": 396,
       "width": 36,
@@ -61,6 +66,7 @@
       "label_en": "Pillar"
     },
     {
+      "art": "jellyfish",
       "x": 396,
       "y": 684,
       "width": 324,
@@ -69,6 +75,7 @@
       "label_en": "Platform"
     },
     {
+      "art": "coral",
       "x": 720,
       "y": 720,
       "width": 684,
@@ -77,6 +84,7 @@
       "label_en": "Ground"
     },
     {
+      "art": "stone",
       "x": 972,
       "y": 576,
       "width": 36,

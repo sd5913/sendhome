@@ -3,6 +3,7 @@
   "height": 792,
   "platforms": [
     {
+      "art": "shoal",
       "x": 72,
       "y": 576,
       "width": 396,
@@ -11,6 +12,7 @@
       "label_en": "Start platform"
     },
     {
+      "art": "shell",
       "x": 468,
       "y": 576,
       "width": 36,
@@ -19,6 +21,7 @@
       "label_en": "Lower steps"
     },
     {
+      "art": "shell",
       "x": 504,
       "y": 612,
       "width": 72,
@@ -27,6 +30,7 @@
       "label_en": "Lower steps"
     },
     {
+      "art": "shell",
       "x": 576,
       "y": 648,
       "width": 72,
@@ -35,6 +39,7 @@
       "label_en": "Lower steps"
     },
     {
+      "art": "coral",
       "x": 468,
       "y": 684,
       "width": 576,
@@ -43,6 +48,7 @@
       "label_en": "Lower return ledge"
     },
     {
+      "art": "jellyfish",
       "x": 432,
       "y": 468,
       "width": 144,
@@ -51,6 +57,7 @@
       "label_en": "Ledge 1"
     },
     {
+      "art": "shoal",
       "x": 684,
       "y": 432,
       "width": 144,
@@ -59,6 +66,7 @@
       "label_en": "Ledge 2"
     },
     {
+      "art": "shell",
       "x": 936,
       "y": 468,
       "width": 180,

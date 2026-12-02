@@ -12,8 +12,8 @@
   "height": 648,
   "spawns": [{"x": 16, "y": 444}, {"x": 54, "y": 444}, {"x": 128, "y": 388}],
   "platforms": [
-    {"x": 0, "y": 480, "width": 360, "height": 168, "label": "左岸", "label_en": "Left bank"},
-    {"x": 1008, "y": 504, "width": 144, "height": 144, "label": "右岸", "label_en": "Right bank"}
+    {"art": "coral", "x": 0, "y": 480, "width": 360, "height": 168, "label": "左岸", "label_en": "Left bank"},
+    {"art": "shell", "x": 1008, "y": 504, "width": 144, "height": 144, "label": "右岸", "label_en": "Right bank"}
   ],
   "planks": [{"x": 126, "y": 460, "width": 714, "height": 20, "weight": 3}],
   "boxes": [{"x": 200, "y": 424, "width": 36, "height": 36, "weight": 7, "force": 2}],

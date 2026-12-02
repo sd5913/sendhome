@@ -23,6 +23,7 @@
   ],
   "platforms": [
     {
+      "art": "shell",
       "x": 72,
       "y": 560,
       "width": 208,
@@ -31,6 +32,7 @@
       "label_en": "Start"
     },
     {
+      "art": "shoal",
       "x": 320,
       "y": 500,
       "width": 580,
@@ -39,6 +41,7 @@
       "label_en": "Stone bridge"
     },
     {
+      "art": "coral",
       "x": 900,
       "y": 500,
       "width": 252,

@@ -21,6 +21,7 @@
   ],
   "platforms": [
     {
+      "art": "coral",
       "x": 0,
       "y": 576,
       "width": 2860,
@@ -29,6 +30,7 @@
       "label_en": "Ground"
     },
     {
+      "art": "jellyfish",
       "x": 430,
       "y": 471,
       "width": 130,
@@ -37,6 +39,7 @@
       "label_en": "Platform"
     },
     {
+      "art": "shoal",
       "x": 965,
       "y": 486,
       "width": 130,
@@ -45,6 +48,7 @@
       "label_en": "Platform"
     },
     {
+      "art": "shell",
       "x": 1450,
       "y": 471,
       "width": 150,
@@ -53,6 +57,7 @@
       "label_en": "Platform"
     },
     {
+      "art": "jellyfish",
       "x": 2055,
       "y": 486,
       "width": 150,

@@ -238,3 +238,25 @@ canvas{width:auto;height:auto;max-width:100%;max-height:calc(100svh - 90px)}
   .chart-wide-path { display: none; }
   .chart-narrow-path { display: block; }
 }
+
+/* Painted-chart states: ivory paper, jade for completed routes, faded ink for locked ones. */
+.screen-map .chart-back,.screen-map .chart-demo,.screen-map .node-time {
+  background-image:
+    repeating-linear-gradient(7deg, transparent 0 6px, #8a63430b 6px 7px),
+    linear-gradient(160deg,#fff4d1,#edc78a);
+}
+.screen-map .chart-demo[aria-pressed='true'] {
+  background-image:linear-gradient(155deg,#428477,#24564d);
+}
+.screen-map .route-node:not(:disabled) .node-shell {
+  border-color:#976c4c;
+  box-shadow:inset 0 4px 0 #fff8de,2px 4px 0 #7e5b3660,0 0 0 2px #fff4cb9c;
+}
+.screen-map .route-node.cleared .node-shell {
+  border-color:#41796e;
+  background:
+    repeating-conic-gradient(from 134deg at 50% 103%,#f7ffdb65 0deg 9deg,#367a7338 10deg 13deg,#cae7ae48 14deg 22deg),
+    radial-gradient(ellipse at 30% 12%,#fff5c9,#a6dbb8 57%,#6ea3a2);
+  color:#234f46;
+  box-shadow:inset 0 4px 0 #fbffe1,2px 4px 0 #26665e57,0 0 0 2px #d9ffe2a6;
+}

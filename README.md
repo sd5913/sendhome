@@ -98,6 +98,8 @@ node --test game/engine.test.mjs game/audio.test.mjs game/progress.test.mjs leve
 
 角色设定图、五帧动画参考与场景设定图都在 [`assets/`](assets/)；`game/art/` 里的角色精灵和终点门由 `scripts/build_art.py` 从这些图裁出，背景使用成员提供的海底插画 [`background-underwater`](game/art/background-underwater-24f80eec63d1.png)。箱子、压板、钥匙等道具目前仍是几何绘制。
 
+关卡的平台新增水母、鱼群、珊瑚和贝壳外观。可站区域以薄亮边标示，原有碰撞和机关不变。[看分关说明与视觉参考](docs/design/marine-platforms.md)。
+
 ### 文档与进度
 
 - [关卡手绘蓝本](design/levels/)：每关的手绘格线图与对应说明。

@@ -12,10 +12,10 @@
   "height": 720,
   "spawns": [{"x": 163, "y": 394}, {"x": 82, "y": 394}, {"x": 6, "y": 358}],
   "platforms": [
-    {"x": 0, "y": 430, "width": 216, "height": 290, "label": "左岸", "label_en": "Left bank"},
-    {"x": 300, "y": 646, "width": 258, "height": 74, "label": "石座", "label_en": "Stone footing"},
-    {"x": 602, "y": 646, "width": 258, "height": 74, "label": "石座", "label_en": "Stone footing"},
-    {"x": 900, "y": 430, "width": 252, "height": 290, "label": "右岸", "label_en": "Right bank"}
+    {"art": "coral", "x": 0, "y": 430, "width": 216, "height": 290, "label": "左岸", "label_en": "Left bank"},
+    {"art": "shell", "x": 300, "y": 646, "width": 258, "height": 74, "label": "石座", "label_en": "Stone footing"},
+    {"art": "shell", "x": 602, "y": 646, "width": 258, "height": 74, "label": "石座", "label_en": "Stone footing"},
+    {"art": "coral", "x": 900, "y": 430, "width": 252, "height": 290, "label": "右岸", "label_en": "Right bank"}
   ],
   "crateTowers": [
     {"baseX": 415, "baseY": 646, "width": 86, "crateHeight": 36, "count": 6, "weight": 1.2, "rubbleStartX": 300},
