@@ -406,6 +406,22 @@ function impactTower(t,root,group,fallSpeed) {
   const inertia=t.count*t.weight*t.height**2/3;
   t.omega+=direction*mass*fallSpeed*lever/inertia*5;
 }
+// Lift crates in the upward sweep, including crates stacked on top and any
+// fish standing on them. A ceiling still stops the entire lifted group.
+function liftBoxes(state, group, parents, rise) {
+  const lifted=new Set(group);
+  for(const body of lifted){
+    for(const box of state.boxes){
+      const gap=body.y-(box.y+box.height);
+      if(across(body,box) && gap>=-0.001 && gap<=rise)lifted.add(box);
+    }
+    if(!state.boxes.includes(body))continue;
+    for(const fish of state.fish){
+      if(onSurface(fish,body))for(const rider of passengers(fish,parents))lifted.add(rider);
+    }
+  }
+  return lifted;
+}
 export function step(state, input, dt) {
   if (state.paused || state.completed) return;
   const LEVEL=state.level;
@@ -497,7 +513,7 @@ export function step(state, input, dt) {
   const roots=state.fish.filter(f=>!parents.has(f)).sort((a,b)=>b.y+b.height-a.y-a.height);
   for(const root of roots) {
     const group=passengers(root,parents);
-    const obstacles=[...solids(state),...state.boxes,...state.fish.filter(f=>!group.includes(f)).map(f=>({...f,label:f.name}))];
+    const obstacles=[...solids(state),...state.boxes,...state.fish.filter(f=>!group.includes(f))];
     if(root!==active && root.swingVX && !group.includes(active)) {
       const drift=sweep(group,obstacles,'x',root.swingVX*dt,LEVEL);
       for(const f of group)f.vx=drift/dt;
@@ -510,13 +526,15 @@ export function step(state, input, dt) {
       const bottom=plankSurface({...plank,x:plank.x-plank.height*sin,y:plank.y+plank.height*cos},body);
       if(bottom)obstacles.push(bottom);
     }
-    const moved=sweep(group,obstacles,'y',desired,LEVEL);
+    const lifting=desired<0?liftBoxes(state,group,parents,-desired):null;
+    const moved=lifting?sweep([...lifting],obstacles.filter(p=>!lifting.has(p)),'y',desired,LEVEL)
+      :sweep(group,obstacles,'y',desired,LEVEL);
     root.grounded=false;root.support='空中';
     if(Math.abs(moved-desired)>0.00001) {
       if(desired>0) {
         root.grounded=true;root.swingVX=0;
         const land=obstacles.find(p=>across(root,p) && Math.abs(root.y+root.height-p.y)<0.1);
-        root.support=land?.label || '平台';
+        root.support=land?.label || land?.name || '平台';
         if(land?.seesaw)impactSeesaw(land.seesaw,root,group,state,parents,root.vy);
         if(land?.tower && root.vy>PHYSICS.gravity*dt+1)impactTower(land.tower,root,group,root.vy);
       }

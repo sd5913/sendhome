@@ -525,9 +525,15 @@ test('collapsed crates never materialize inside a fish standing on the footing',
   assert.ok(s.boxes.every(box=>!overlaps(box,fish)));
  }
  assert.ok(t.collapsed && s.boxes.at(-1).y+s.boxes.at(-1).height<=fish.y+0.01);
- const start=fish.x;
+ const stack=s.boxes.filter(box=>box.x===t.rubbleStartX+2*t.width);
+ const before=stack.map(box=>box.y);
+ const start={x:fish.x,y:fish.y};
+ tick(s,1,{jump:true});
+ assert.ok(fish.y<start.y);
+ for(const [i,box] of stack.entries())assert.ok(box.y<before[i]);
  tick(s,18,{axis:-1});
- assert.ok(fish.x<start);
+ assert.ok(fish.x<start.x);
+ assert.ok(s.boxes.every(box=>!overlaps(box,fish)));
 });
 
 test('level 9: either or both fallen towers leave a permanent route for all three fish',()=>{
