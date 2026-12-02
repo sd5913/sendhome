@@ -1,0 +1,28 @@
+{
+  "id": "level-9",
+  "title": "第九课，摇晃的箱塔",
+  "title_en": "Lesson 9 · Wobbly Crate Towers",
+  "subtitle": "断崖中有两座箱塔，落地太猛，箱子就会散开。",
+  "subtitle_en": "Two stacks of crates span the chasm. A hard landing can knock them apart.",
+  "help": "让轻鱼先跳，一次只过一条。瞄准两个箱塔的中央，落地后松开方向键，等塔稳住再跳。重鱼 C 可以用冲刺跳过间隙，但别砸在塔边；箱塔倒了就重开。",
+  "help_en": "Send the light fish first, one at a time. Aim for the center of each tower and let it settle before jumping again. C can dash-jump across the gaps, but avoid landing on the edges. Restart if a tower falls.",
+  "width": 1152,
+  "height": 720,
+  "spawns": [{"x": 163, "y": 394}, {"x": 82, "y": 394}, {"x": 6, "y": 358}],
+  "platforms": [
+    {"x": 0, "y": 430, "width": 216, "height": 290, "label": "左岸", "label_en": "Left bank"},
+    {"x": 378, "y": 646, "width": 74, "height": 74, "label": "石座", "label_en": "Stone footing"},
+    {"x": 628, "y": 646, "width": 74, "height": 74, "label": "石座", "label_en": "Stone footing"},
+    {"x": 900, "y": 430, "width": 252, "height": 290, "label": "右岸", "label_en": "Right bank"}
+  ],
+  "crateTowers": [
+    {"baseX": 415, "baseY": 646, "width": 86, "crateHeight": 36, "count": 6, "weight": 1.2},
+    {"baseX": 665, "baseY": 646, "width": 86, "crateHeight": 36, "count": 6, "weight": 1.2}
+  ],
+  "goal": {"x": 900, "y": 304, "width": 252, "height": 126},
+  "labels": [
+    {"x": 42, "y": 106, "text": "LV 9", "text_en": "LV 9"},
+    {"x": 70, "y": 320, "text": "轻鱼先过 →", "text_en": "Light fish first →"},
+    {"x": 385, "y": 320, "text": "瞄准塔顶中心 ↓", "text_en": "Aim for the center ↓"}
+  ]
+}

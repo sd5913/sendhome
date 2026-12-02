@@ -34,6 +34,11 @@ export function validateLevel(level) {
        s.length<=0 || s.width<=0 || s.height<=0 ||
        !Number.isFinite(s.arc) || s.arc<=0 || s.arc>SWING_LIMIT) throw Error('Invalid swing');
   }
+  for(const t of level.crateTowers||[]) {
+    if(!t || !['baseX','baseY','width','crateHeight','weight'].every(k=>Number.isFinite(t[k])) ||
+       t.width<=0 || t.crateHeight<=0 || t.weight<=0 || !Number.isInteger(t.count) || t.count<2 || t.count>20)
+      throw Error('Invalid crate tower');
+  }
   for(const s of level.seesaws||[]) {
     if(!s || !['pivotX','pivotY','width','height','weight'].every(k=>Number.isFinite(s[k])) ||
        s.width<=0 || s.height<=0 || s.weight<=0) throw Error('Invalid seesaw');
@@ -81,12 +86,14 @@ export function createState(level) {
     return board;
   });
   const platePlatforms=copy(level.platePlatforms).map(p=>({...p,active:false,label:'伸出踏板'}));
-  return {level,swings,planks,seesaws,platePlatforms,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
+  const crateTowers=copy(level.crateTowers).map(t=>({...t,height:t.count*t.crateHeight,angle:0,omega:0,collapsed:false,label:'箱塔'}));
+  for(const t of crateTowers)placeTower(t);
+  return {level,swings,planks,seesaws,platePlatforms,crateTowers,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
     boxes:copy(level.boxes).map(b=>({...b,spawn:{x:b.x,y:b.y},vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
     currents:copy(level.currents).map(c=>({...c,direction:c.direction||-1,minWeight:c.minWeight||4})),
     selected:0,elapsed:0,paused:false,completed:false,completedLevels:0,falls:0,message:level.help};
 }
-function solids(state) {return [...state.level.platforms,...state.swings,...state.platePlatforms.filter(p=>p.active),...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
+function solids(state) {return [...state.level.platforms,...state.swings,...state.crateTowers.flatMap(t=>t.collapsed?[]:t.layers),...state.platePlatforms.filter(p=>p.active),...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
 const onSurface = (body, surface) => body.vy>=0 && across(body,surface) && Math.abs(body.y+body.height-surface.y)<0.1;
 function mechanisms(state) {
   const parents=contacts(state.fish);
@@ -324,6 +331,59 @@ function impactSeesaw(board, lander, group, state, parents, fallSpeed) {
     f.y-=0.2;
   }
 }
+// A stack rocks about its footing. Each layer has a horizontal collision
+// rectangle that follows its rendered center; the top carries standing fish.
+function placeTower(t) {
+  const sin=Math.sin(t.angle),cos=Math.cos(t.angle);
+  t.layers=Array.from({length:t.count},(_,i)=>{
+    const h=(i+0.5)*t.crateHeight;
+    return {x:t.baseX+h*sin-t.width/2,y:t.baseY-h*cos-t.crateHeight/2,
+      width:t.width,height:t.crateHeight,label:t.label,tower:t};
+  });
+  Object.assign(t,{x:t.layers.at(-1).x,y:t.layers.at(-1).y});
+}
+function advanceTowers(state,parents,dt) {
+  for(const t of state.crateTowers) {
+    if(t.collapsed)continue;
+    const top=t.layers.at(-1);
+    const riders=state.fish.filter(f=>!parents.has(f)&&onSurface(f,top));
+    const mass=t.weight*t.count;
+    const moment=riders.reduce((sum,f)=>sum+passengers(f,parents).reduce((n,r)=>n+r.weight,0)*(f.x+f.width/2-top.x-top.width/2),0);
+    const accel=PHYSICS.gravity*moment/(mass*t.height**2/3)-34*t.angle-3.8*t.omega;
+    t.omega+=accel*dt;
+    t.angle+=t.omega*dt;
+    // Once the centre of mass passes the edge of the base, release each box.
+    if(Math.abs(t.angle)>Math.atan(t.width/t.height)){
+      t.collapsed=true;
+      for(const [i,layer] of t.layers.entries()){
+        const arm=(i+0.5)*t.crateHeight;
+        const {x,y,width,height}=layer;
+        state.boxes.push({x,y,width,height,label:'箱子',weight:t.weight,force:t.weight,
+          vx:t.omega*arm,vy:t.omega*arm*Math.sin(t.angle),debris:true});
+      }
+      continue;
+    }
+    placeTower(t);
+    const next=t.layers.at(-1);
+    for(const rider of riders){
+      const group=passengers(rider,parents);
+      const blocks=[...solids(state).filter(p=>p.tower!==t),...state.boxes,...state.fish.filter(f=>!group.includes(f))];
+      sweep(group,blocks,'x',next.x-top.x,state.level);
+      sweep(group,blocks,'y',next.y-top.y,state.level);
+    }
+  }
+}
+function impactTower(t,root,group,fallSpeed) {
+  const top=t.layers.at(-1);
+  const offset=root.x+root.width/2-top.x-top.width/2;
+  const mass=group.reduce((sum,f)=>sum+f.weight,0);
+  // Off-centre hits have more leverage. A strong centered hit can still rock
+  // the pile; the direction then follows existing lean or the approach.
+  const direction=Math.sign(offset)||Math.sign(t.angle)||Math.sign(root.vx)||1;
+  const lever=Math.abs(offset)+t.width*0.18;
+  const inertia=t.count*t.weight*t.height**2/3;
+  t.omega+=direction*mass*fallSpeed*lever/inertia*5;
+}
 export function step(state, input, dt) {
   if (state.paused || state.completed) return;
   const LEVEL=state.level;
@@ -334,6 +394,7 @@ export function step(state, input, dt) {
   const jumping=!!input.jump && active.grounded;
   const dash=input.dash?2:1;
   let parents=contacts(state.fish);
+  advanceTowers(state,parents,dt);
   const plankRiders=updatePlanks(state,parents,dt);
   advanceSeesaws(state,parents,dt);
   const seat=advanceSwings(state,parents,active,dt);
@@ -435,6 +496,7 @@ export function step(state, input, dt) {
         const land=obstacles.find(p=>across(root,p) && Math.abs(root.y+root.height-p.y)<0.1);
         root.support=land?.label || '平台';
         if(land?.seesaw)impactSeesaw(land.seesaw,root,group,state,parents,root.vy);
+        if(land?.tower && root.vy>PHYSICS.gravity*dt+1)impactTower(land.tower,root,group,root.vy);
       }
       root.vy=0;
     }
@@ -442,11 +504,15 @@ export function step(state, input, dt) {
       rider.vy=0;rider.grounded=true;rider.support=parents.get(rider).name;
     }
   }
-  for(const box of state.boxes) {
+  for(const box of [...state.boxes].sort((a,b)=>b.y+b.height-a.y-a.height)) {
+    if(box.debris){
+      const moved=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box)],'x',box.vx*dt,LEVEL);
+      box.vx=moved/dt*Math.exp(-1.8*dt);
+    }
     box.vy=Math.min(950,box.vy+PHYSICS.gravity*dt);
     const dy=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box),...plankFloors(state,box,true)],'y',box.vy*dt,LEVEL);
     if(Math.abs(dy-box.vy*dt)>0.00001)box.vy=0;
-    if(box.y>LEVEL.height+TILE){
+    if(box.spawn && box.y>LEVEL.height+TILE){
       const spawn={...box,...box.spawn};
       if(![...solids(state),...state.fish,...state.boxes.filter(b=>b!==box)].some(b=>overlaps(spawn,b)))
         Object.assign(box,box.spawn,{vy:0});

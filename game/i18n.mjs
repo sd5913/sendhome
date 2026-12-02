@@ -74,6 +74,7 @@ const DICT = {
   'support.swing': ['秋千', 'swing'],
   'support.plank': ['配重木板', 'counterweight plank'],
   'support.seesaw': ['跷跷板', 'seesaw'],
+  'support.crateTower': ['箱塔', 'Crate tower'],
   'support.platePlatform': ['伸出踏板', 'extendable platform']
 };
 export function t(key, vars) {
@@ -105,6 +106,7 @@ export function supportText(text, level) {
   if (text === '秋千') return t('support.swing');
   if (text === '配重木板') return t('support.plank');
   if (text === '跷跷板') return t('support.seesaw');
+  if (text === '箱塔') return t('support.crateTower');
   if (text === '伸出踏板') return t('support.platePlatform');
   const fish = /^鱼 ([ABC])$/.exec(text);
   return fish ? `Fish ${fish[1]}` : text;

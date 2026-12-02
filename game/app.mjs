@@ -224,6 +224,23 @@ function drawSeesaw({x,y,width,height,angle,pivotX,pivotY}){
   ctx.beginPath();ctx.arc(pivotX,pivotY,5,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.restore();
 }
+function drawCrateTower({baseX,baseY,width,height,count,crateHeight,angle,collapsed}){
+  if(collapsed)return; // The engine adds the loose crates to state.boxes.
+  ctx.save();ctx.translate(baseX,baseY);ctx.rotate(angle);
+  const x=-width/2;
+  const inset=Math.min(width,crateHeight)*0.16;
+  for(let i=0;i<count;i++){
+    const y=-height+i*crateHeight;
+    ctx.fillStyle='#bd9b71';ctx.fillRect(x,y,width,crateHeight);
+    ctx.strokeStyle='#765c3a';ctx.lineWidth=1.5;ctx.strokeRect(x,y,width,crateHeight);
+    ctx.strokeStyle='#94714d';ctx.lineWidth=1;
+    ctx.strokeRect(x+inset,y+inset,width-2*inset,crateHeight-2*inset);
+    ctx.strokeStyle='#a47f56';ctx.lineWidth=inset*0.65;
+    ctx.beginPath();ctx.moveTo(x+inset,y+crateHeight-inset);
+    ctx.lineTo(x+width-inset,y+inset);ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawPlatePlatform({x,y,width,height,active}){
   ctx.save();ctx.lineWidth=2;
   if(active){
@@ -297,7 +314,8 @@ function render(dt=0){
   for(const plank of state.planks||[])drawPlank(plank);
   for(const seesaw of state.seesaws||[])drawSeesaw(seesaw);
   for(const platform of state.platePlatforms||[])drawPlatePlatform(platform);
-  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
+  for(const tower of state.crateTowers||[])drawCrateTower(tower);
+  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);if(!b.debris)chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
   for(const d of state.doors){
     if(d.open)continue;
     ctx.fillStyle=MECH[d.type]||MECH.break;
