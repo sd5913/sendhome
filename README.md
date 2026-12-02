@@ -45,6 +45,16 @@
 
 三条鱼的属性是全局规则：A `1×1` 格、重 1、速 2；B `2×1` 格、重 2、速 1.5；C `2×2` 格、重 4、速 1。站在伙伴背上会随它移动，但负重会同时降低移动、推动和跳跃能力。
 
+### 三台电脑局域网联机
+
+所有电脑连接到同一个 Wi‑Fi。主机电脑在项目目录运行：
+
+```powershell
+node scripts\lan_server.mjs
+```
+
+查看主机的 Wi‑Fi IPv4 地址（Windows 可运行 `ipconfig`），三台电脑都打开 `http://主机Wi-Fi-IP:8080/game/`。在相同关卡页面点“局域网联机”：主机创建并设置至少 4 个字符的密码；其他两台输入同一密码即可加入，鱼 B、鱼 C 自动分配。房主负责物理运算和状态同步。若其他电脑无法访问，需在主机防火墙允许 TCP 8080，并确认 Wi‑Fi 未启用设备隔离。房间只在主机服务运行期间有效。
+
 ### 代码结构
 
 所有关卡共用一套引擎和界面，关卡只是 `levels/` 下的 JSON 地编：
@@ -64,10 +74,10 @@
 ### 测试
 
 ```sh
-node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs
+node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs scripts/lan_server.test.mjs
 ```
 
-覆盖关卡数据校验、三鱼移动与承载、推箱/压板/钥匙/撞门、负重跳跃、关卡 2 与关卡 3 的完整机关流程、部署打包等。
+覆盖关卡数据校验、三鱼移动与承载、推箱/压板/钥匙/撞门、负重跳跃、关卡 2 与关卡 3 的完整机关流程、局域网密码房间与角色分配、部署打包等。
 
 ### 美术
 
@@ -121,6 +131,10 @@ Three fish with different sizes, weights and speeds must work together through a
 
 `A`/`D` or arrows to move · `W`/`Space`/`↑` to jump · `1`/`2`/`3`, `Tab`, or click a fish to switch · `Shift` to dash · `Esc` to pause · hold `R` to reset · the 全屏 button toggles fullscreen (Esc exits).
 
+### LAN co-op
+
+Connect all computers to the same Wi‑Fi. On the host, run `node scripts/lan_server.mjs` from the project directory. Find the host's Wi‑Fi IPv4 address with `ipconfig`; open `http://HOST-WIFI-IP:8080/game/` on all computers and select the same level. The host creates a room with a password of at least four characters. Other players enter that password to join; Fish B and Fish C are assigned automatically. The host browser runs the simulation. Allow inbound TCP port 8080 in the host firewall if needed.
+
 ### Architecture
 
 One shared engine and one shared UI; levels are pure JSON data.
@@ -141,10 +155,10 @@ A new ordinary level is just a new `levels/<id>.json` plus an entry in `levels/i
 ### Tests
 
 ```sh
-node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs
+node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs scripts/lan_server.test.mjs
 ```
 
-Covers level validation, fish movement and carrying, crate/plate/key/break-door mechanics, loaded jumps, the full level 2 and level 3 puzzle flows, and the deployment package.
+Covers level validation, fish movement and carrying, crate/plate/key/break-door mechanics, loaded jumps, the full level 2 and level 3 puzzle flows, LAN password rooms and role assignment, and the deployment package.
 
 ### Art & credits
 

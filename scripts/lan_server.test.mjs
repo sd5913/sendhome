@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createLanServer} from './lan_server.mjs';
+
+test('LAN rooms require the password, assign roles, and restrict host snapshots',async t=>{
+  const server=createLanServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const address=server.address();
+  const base=`http://127.0.0.1:${address.port}`;
+  const page=await fetch(`${base}/game/`);
+  assert.equal(page.status,200);
+  assert.match(await page.text(),/id="lan-create"/);
+  const post=async(path,data,token)=>{
+    const headers={'Content-Type':'application/json'};
+    if(token)headers.Authorization=`Bearer ${token}`;
+    const response=await fetch(base+path,{method:'POST',headers,body:JSON.stringify(data)});
+    return {status:response.status,body:await response.json()};
+  };
+  const create=await post('/api/rooms/create',{password:'reef-42',levelId:'level-1'});
+  assert.equal(create.status,201);
+  const {roomId,token:hostToken}=create.body;
+
+  const wrongPassword=await post('/api/rooms/join',{password:'wrong-pass',levelId:'level-1'});
+  assert.equal(wrongPassword.status,404);
+  const [playerB,playerC]=await Promise.all([
+    post('/api/rooms/join',{password:'reef-42',levelId:'level-1'}),
+    post('/api/rooms/join',{password:'reef-42',levelId:'level-1'})
+  ]);
+  assert.deepEqual([playerB.body.role,playerC.body.role].sort(),[1,2]);
+  const full=await post('/api/rooms/join',{password:'reef-42',levelId:'level-1'});
+  assert.equal(full.status,409);
+
+  const clientSnapshot=await post(`/api/rooms/snapshot?roomId=${roomId}`,{fish:[]},playerB.body.token);
+  assert.equal(clientSnapshot.status,403);
+  const hostSnapshot=await post(`/api/rooms/snapshot?roomId=${roomId}`,{fish:[]},hostToken);
+  assert.equal(hostSnapshot.status,200);
+  const inputRole=playerB.body.role;
+  const input=await post(`/api/rooms/input?roomId=${roomId}`,{input:{axis:1}},playerB.body.token);
+  assert.equal(input.status,200);
+
+  const stateResponse=await fetch(`${base}/api/rooms/state?roomId=${roomId}`,{headers:{Authorization:`Bearer ${hostToken}`}});
+  const state=await stateResponse.json();
+  assert.equal(state.players.filter(Boolean).length,3);
+  assert.equal(state.inputs[inputRole].axis,1);
+  assert.deepEqual(state.snapshot,{fish:[]});
+});

@@ -1,0 +1,128 @@
+import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
+import http from 'node:http';
+import {readFile,stat} from 'node:fs/promises';
+import {extname,join,normalize,resolve,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
+const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml'};
+const MAX_BODY_BYTES=128*1024;
+const ROOM_TTL=6*60*60*1000;
+const MEMBER_TIMEOUT=15000;
+const INPUT_TIMEOUT=1000;
+
+function send(res,status,body,type='application/json; charset=utf-8'){
+  const data=Buffer.isBuffer(body)||typeof body==='string'?body:JSON.stringify(body);
+  res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store'});
+  res.end(data);
+}
+
+async function readJson(req){
+  const chunks=[];
+  let size=0;
+  for await(const chunk of req){
+    size+=chunk.length;
+    if(size>MAX_BODY_BYTES)throw Object.assign(Error('request body too large'),{status:413});
+    chunks.push(chunk);
+  }
+  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Object.assign(Error('invalid JSON'),{status:400});}
+}
+
+function hashPassword(password,salt){
+  return scryptSync(password,salt,32);
+}
+
+function matchesPassword(room,password){
+  const candidate=hashPassword(password,room.salt);
+  return timingSafeEqual(candidate,room.passwordHash);
+}
+
+function newToken(){return randomBytes(32).toString('hex');}
+
+export function createLanServer(){
+  const rooms=new Map();
+  const server=http.createServer(async(req,res)=>{
+    if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
+    const url=new URL(req.url,'http://lan.local');
+    try{
+      if(req.method==='POST'&&url.pathname==='/api/rooms/create'){
+        const data=await readJson(req);
+        const password=String(data.password||'');
+        if(password.length<4||password.length>64)return send(res,400,{error:'房间密码长度需为 4 到 64 个字符'});
+        if(typeof data.levelId!=='string'||!/^[a-z0-9-]+$/.test(data.levelId))return send(res,400,{error:'无效的关卡'});
+        for(const room of rooms.values())if(matchesPassword(room,password))return send(res,409,{error:'这个密码已被其他房间使用，请换一个'});
+        const id=randomBytes(12).toString('hex'),salt=randomBytes(16),token=newToken();
+        const room={id,levelId:data.levelId,salt,passwordHash:hashPassword(password,salt),members:[null,null,null],inputs:[null,null,null],snapshot:null,action:null,updated:Date.now(),createdAt:Date.now()};
+        room.members[0]={token,lastSeen:Date.now()};
+        rooms.set(id,room);
+        return send(res,201,{roomId:id,token,role:0,levelId:room.levelId});
+      }
+      if(req.method==='POST'&&url.pathname==='/api/rooms/join'){
+        const data=await readJson(req);
+        const password=String(data.password||''),levelId=data.levelId;
+        if(password.length<4||password.length>64)return send(res,400,{error:'请输入 4 到 64 个字符的房间密码'});
+        let room=null;
+        for(const candidate of rooms.values())if(matchesPassword(candidate,password)){room=candidate;break;}
+        if(!room)return send(res,404,{error:'房间不存在，请检查密码或确认主机已创建房间'});
+        if(levelId!==room.levelId)return send(res,409,{error:'关卡不一致，请先选择与房主相同的关卡'});
+        const role=[1,2].find(candidate=>!room.members[candidate]||Date.now()-room.members[candidate].lastSeen>=MEMBER_TIMEOUT);
+        if(role===undefined)return send(res,409,{error:'房间已满，鱼 B 和鱼 C 都已有玩家'});
+        const token=newToken();
+        room.members[role]={token,lastSeen:Date.now()};
+        room.inputs[role]=null;
+        return send(res,200,{roomId:room.id,token,role,levelId:room.levelId});
+      }
+      if(url.pathname.startsWith('/api/rooms/')){
+        const roomId=url.searchParams.get('roomId')||'';
+        const room=rooms.get(roomId);
+        if(!room)return send(res,404,{error:'房间已关闭或不存在'});
+        const token=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
+        const role=room.members.findIndex(member=>member&&member.token===token);
+        if(role<0)return send(res,401,{error:'房间登录已失效，请重新加入'});
+        room.members[role].lastSeen=Date.now();
+        if(req.method==='POST'&&url.pathname==='/api/rooms/input'){
+          const data=await readJson(req),input=data.input||{};
+          room.inputs[role]={axis:Math.max(-1,Math.min(1,Number(input.axis)||0)),jump:!!input.jump,dash:!!input.dash,at:Date.now()};
+          return send(res,200,{ok:true});
+        }
+        if(req.method==='POST'&&url.pathname==='/api/rooms/snapshot'){
+          if(role!==0)return send(res,403,{error:'只有房主可以同步游戏状态'});
+          room.snapshot=await readJson(req);room.updated=Date.now();
+          return send(res,200,{ok:true});
+        }
+        if(req.method==='POST'&&url.pathname==='/api/rooms/action'){
+          const data=await readJson(req);
+          if(!['pause','reset'].includes(data.type))return send(res,400,{error:'无效的房间操作'});
+          room.action={type:data.type,at:Date.now()};
+          return send(res,200,{ok:true});
+        }
+        if(req.method==='GET'&&url.pathname==='/api/rooms/state'){
+          const inputs=room.inputs.map(input=>input&&Date.now()-input.at<INPUT_TIMEOUT?input:{axis:0,jump:false,dash:false,at:0});
+          const action=role===0?room.action:null;
+          if(role===0)room.action=null;
+          return send(res,200,{snapshot:room.snapshot,inputs,players:room.members.map(Boolean),action,updated:room.updated});
+        }
+      }
+      let pathname=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).replace(/^\/+/,'');
+      let file=resolve(join(root,normalize(pathname)));
+      if(file!==root&&!file.startsWith(root+sep))return send(res,403,'Forbidden','text/plain');
+      try{
+        const info=await stat(file);if(info.isDirectory())file=join(file,'index.html');
+        const data=await readFile(file);return send(res,200,data,mime[extname(file)]||'application/octet-stream');
+      }catch{return send(res,404,'Not Found','text/plain');}
+    }catch(error){
+      return send(res,error.status||500,{error:error.status?error.message:'服务器内部错误'});
+    }
+  });
+  const cleanup=setInterval(()=>{
+    const now=Date.now();
+    for(const [id,room] of rooms)if(now-room.updated>ROOM_TTL)rooms.delete(id);
+  },60*60*1000);
+  cleanup.unref();
+  return server;
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const port=Number(process.env.PORT)||8080;
+  createLanServer().listen(port,'0.0.0.0',()=>console.log(`局域网服务器已启动：http://localhost:${port}/game/`));
+}
