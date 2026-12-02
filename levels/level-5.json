@@ -1,5 +1,6 @@
 {
   "id": "level-5",
+  "background": "art/background-jellyfish-18e2dedff9ac.png",
   "title": "第五课，叠罗汉取钥匙",
   "subtitle": "钥匙挂在上下摆动的气球上。把三条鱼叠起来，让最上面的 A 在气球降到低点时起跳。",
   "help": "先让 B 从石台走到 C 的背上，再让 A 跳上 B 的背（像叠罗汉一样）；等气球沿着 8 字摆到最低点，切到 A 原地起跳抓钥匙。钥匙门打开后，三条鱼一起到集合点。",

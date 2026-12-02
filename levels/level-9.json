@@ -1,5 +1,6 @@
 {
   "id": "level-9",
+  "background": "art/background-ice-cave-98f60641f0be.png",
   "title": "第九课，摇晃的箱塔",
   "title_en": "Lesson 9 · Wobbly Crate Towers",
   "subtitle": "断崖中有两座箱塔，落地太猛，箱子就会散开。",

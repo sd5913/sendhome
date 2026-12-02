@@ -61,7 +61,13 @@ async function start() {
     art.door=await loadImage('art/door_open.png');
     for(const id of ['A','B','C'])for(const action of ['idle','run','jump'])art.fish[`${id}/${action}`]=await loadImage(`art/fish_${id}_${action}.png`);
   }catch(error){console.warn(error.message,'— 使用白模绘制');}
-  try{art.background=await loadImage('art/background-underwater-24f80eec63d1.png');}catch(error){console.warn(error.message);}
+  const defaultBackground='art/background-underwater-24f80eec63d1.png';
+  // Level appearance is data-driven; the renderer and physics remain shared.
+  const background=LEVEL.background||defaultBackground;
+  try{art.background=await loadImage(background);}catch(error){
+    console.warn(error.message);
+    if(background!==defaultBackground)try{art.background=await loadImage(defaultBackground);}catch(fallback){console.warn(fallback.message);}
+  }
   document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
   document.getElementById('title').textContent=levelText(LEVEL,'title');
   document.getElementById('subtitle').textContent=levelText(LEVEL,'subtitle');

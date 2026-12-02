@@ -175,3 +175,7 @@ Covers level validation, fish movement and carrying, crate/plate/key/break-door 
 Character sheets, five-frame animation references and environment art live in `assets/`. The character sprites and goal door in `game/art/` are generated from them by `scripts/build_art.py`; the background is an underwater illustration supplied by a team member. No third-party art is bundled. Crates, plates and keys are still drawn as primitives.
 
 The project uses plain ES modules and Canvas 2D with no front-end dependencies; tests use Node's built-in `node:test`. Part of the code, the art-extraction script and the documentation were prepared with an AI coding assistant and reviewed by the team before committing.
+
+### 分关背景更新（2026-12-02）
+
+第 4、6 关共用水流背景，第 5 关水母海域，第 7 关海底火山，第 8 关沉船沙地，第 9 关冰洞。通过关卡 JSON 的 `background` 字段配置，所有场景仍使用同一套渲染代码。[背景修改报告](docs/reports/2026-12-02-level-backgrounds.md)。
