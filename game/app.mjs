@@ -239,6 +239,22 @@ function drawPlatePlatform({x,y,width,height,active}){
   ctx.restore();
   if(!active)chip(t('chip.platformRetracted'),x+width,y+height+18,13,'#2d5a6b','right');
 }
+function drawPlate(p, stepButton=false){
+  if(stepButton){
+    const bottom=p.y+p.height;
+    const capHeight=p.on?8:13;
+    ctx.fillStyle='#143b42';
+    ctx.beginPath();ctx.roundRect(p.x,bottom-4,p.width,7,3);ctx.fill();
+    ctx.fillStyle=p.on?'#90efae':'#ffb35c';ctx.strokeStyle='#183d45';ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(p.x+3,bottom-3-capHeight,p.width-6,capHeight,4);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ffffffa0';ctx.fillRect(p.x+9,bottom-1-capHeight,p.width-18,2);
+    return;
+  }
+  ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
+  ctx.fillRect(p.x,p.y,p.width,p.height);
+  ctx.strokeStyle='#123a4a';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.width-2,p.height-2);
+  chip(`${p.weight} / ${p.threshold}`,p.x,p.y-8,13,p.on?'#2f6b4d':'#2d5a6b');
+}
 function render(dt=0){
   const active=state.fish[state.selected];
   const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
@@ -311,13 +327,8 @@ function render(dt=0){
   if(art.door){const dh=g.height*1.1,dw=dh*art.door.width/art.door.height;ctx.drawImage(art.door,g.x+(g.width-dw)/2,g.y+g.height-dh,dw,dh);}
   else{ctx.fillStyle='#db8363';ctx.fillRect(g.x,g.y+g.height-8,g.width,8);}
   chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),g.x+g.width/2,g.y-12,14,'#1f4c5c','center');
-  // Draw floor controls over decorative goal art but underneath the fish.
-  for(const p of state.plates){
-    ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
-    ctx.fillRect(p.x,p.y,p.width,p.height);
-    ctx.strokeStyle='#123a4a';ctx.lineWidth=2;ctx.strokeRect(p.x+1,p.y+1,p.width-2,p.height-2);
-    chip(`${p.weight} / ${p.threshold}`,p.x,p.y-8,13,p.on?'#2f6b4d':'#2d5a6b');
-  }
+  const stepButtons=new Set(state.platePlatforms.map(p=>p.plateId));
+  for(const p of state.plates)if(!stepButtons.has(p.id))drawPlate(p);
   // Keep the swing behind fish sprites and the active selection outline.
   for(const swing of state.swings||[])drawSwing(swing);
   for(const f of state.fish){
@@ -345,6 +356,8 @@ function render(dt=0){
     if(f.id===state.selected){ctx.strokeStyle='#ffd75e';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(drawn.left-4,drawn.top-4,drawn.width+8,drawn.height+8,7);ctx.stroke();text('▼',cx,drawn.top-10,14,'#8a6100','center');}
     if(f.arrived)text('✓',cx,drawn.top-14,15,'#2f6b4d','center');
   }
+  // Step buttons stay visible in the foreground, even under a fish's sprite.
+  for(const p of state.plates)if(stepButtons.has(p.id))drawPlate(p,true);
   ctx.restore();
   if(state.paused||state.completed){
     ctx.fillStyle='#183c43cc';ctx.fillRect(0,0,canvas.width,canvas.height);
