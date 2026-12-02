@@ -9,6 +9,11 @@ const SWING_LIMIT = 1; // maximum arc on either side, in radians
 const SWING_RATE = 1.65; // unloaded cycle rate in radians per second
 const SWING_MASS = 5; // effective inertia of the empty seat, in fish weight units
 const PLANK_GRIP = 0.42; // static friction at the shore contact
+const SEESAW_REST = 0.15, SEESAW_LIMIT = 0.22;
+function placeSeesaw(s) {
+  s.x=s.pivotX-s.width/2*Math.cos(s.angle);
+  s.y=s.pivotY-s.width/2*Math.sin(s.angle);
+}
 function placeSwing(swing) {
   swing.x=swing.pivotX+Math.sin(swing.angle)*swing.length-swing.width/2;
   swing.y=swing.pivotY+Math.cos(swing.angle)*swing.length;
@@ -21,13 +26,20 @@ const across = (a,b) => a.x < b.x+b.width && a.x+a.width > b.x;
 export function validateLevel(level) {
   if(!level || !Number.isFinite(level.width) || !Number.isFinite(level.height) || level.width<=0 || level.height<=0) throw Error('Invalid level dimensions');
   if(!Array.isArray(level.spawns) || level.spawns.length!==SPECS.length) throw Error('Three spawn points required');
-  const rects=[...(level.platforms||[]),level.goal,...(level.boxes||[]),...(level.plates||[]),...(level.keys||[]),...(level.doors||[]),...(level.currents||[]),...(level.planks||[])];
+  const rects=[...(level.platforms||[]),level.goal,...(level.boxes||[]),...(level.plates||[]),...(level.keys||[]),...(level.doors||[]),...(level.currents||[]),...(level.planks||[]),...(level.platePlatforms||[])];
   if(rects.some(p=>!p || !['x','y','width','height'].every(k=>Number.isFinite(p[k])) || p.width<=0 || p.height<=0)) throw Error('Invalid level rectangle');
   for(const c of level.currents||[]) if(!Number.isFinite(c.push)||!Number.isFinite(c.minWeight)) throw Error('Invalid current');
   for(const s of level.swings||[]) {
     if(!s || !['pivotX','pivotY','length','width','height'].every(k=>Number.isFinite(s[k])) ||
        s.length<=0 || s.width<=0 || s.height<=0 ||
        !Number.isFinite(s.arc) || s.arc<=0 || s.arc>SWING_LIMIT) throw Error('Invalid swing');
+  }
+  for(const s of level.seesaws||[]) {
+    if(!s || !['pivotX','pivotY','width','height','weight'].every(k=>Number.isFinite(s[k])) ||
+       s.width<=0 || s.height<=0 || s.weight<=0) throw Error('Invalid seesaw');
+  }
+  for(const p of level.platePlatforms||[]) {
+    if(!(level.plates||[]).some(plate=>plate.id===p.plateId)) throw Error('Missing platform plate reference');
   }
   for(const p of level.planks||[]) {
     if(!Number.isFinite(p.weight) || p.weight<=0) throw Error('Invalid plank weight');
@@ -63,12 +75,18 @@ export function createState(level) {
     return swing;
   });
   const planks=copy(level.planks).map(p=>({...p,spawn:{x:p.x,y:p.y},angle:0,omega:0,vx:0,vy:0,label:'配重木板'}));
-  return {level,swings,planks,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
+  const seesaws=copy(level.seesaws).map(s=>{
+    const board={...s,angle:SEESAW_REST,omega:0,label:'跷跷板'};
+    placeSeesaw(board);
+    return board;
+  });
+  const platePlatforms=copy(level.platePlatforms).map(p=>({...p,active:false,label:'伸出踏板'}));
+  return {level,swings,planks,seesaws,platePlatforms,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
     boxes:copy(level.boxes).map(b=>({...b,spawn:{x:b.x,y:b.y},vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
     currents:copy(level.currents).map(c=>({...c,direction:c.direction||-1,minWeight:c.minWeight||4})),
     selected:0,elapsed:0,paused:false,completed:false,completedLevels:0,falls:0,message:level.help};
 }
-function solids(state) {return [...state.level.platforms,...state.swings,...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
+function solids(state) {return [...state.level.platforms,...state.swings,...state.platePlatforms.filter(p=>p.active),...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
 const onSurface = (body, surface) => body.vy>=0 && across(body,surface) && Math.abs(body.y+body.height-surface.y)<0.1;
 function mechanisms(state) {
   const parents=contacts(state.fish);
@@ -77,6 +95,11 @@ function mechanisms(state) {
     const weighed=new Set(bases.flatMap(f=>passengers(f,parents)));
     p.weight=[...weighed].reduce((n,f)=>n+f.weight,0)+state.boxes.filter(b=>Math.abs(b.y+b.height-p.surfaceY)<0.1&&across(b,p)).reduce((n,b)=>n+b.weight,0);
     p.on=p.weight>=p.threshold;
+  }
+  for(const p of state.platePlatforms) {
+    const pressed=state.plates.find(plate=>plate.id===p.plateId)?.on;
+    // Don't extend through a body that is already in the platform's path.
+    p.active=!!pressed && (p.active || ![...state.fish,...state.boxes].some(b=>overlaps(b,p)));
   }
   for(const k of state.keys) if(!k.collected && state.fish.some(f=>overlaps(f,k)))k.collected=true;
   for(const d of state.doors) {
@@ -176,7 +199,11 @@ function plankSurface(p, body, rigid=false) {
   return {x:body.x,width:body.width,y:p.y+(x-p.x)*Math.tan(p.angle),height:0,label:p.label};
 }
 function plankFloors(state, body, rigid=false) {
-  return state.planks.map(p=>plankSurface(p,body,rigid)).filter(Boolean);
+  return [...state.planks,...state.seesaws].map(p=>{
+    const floor=plankSurface(p,body,rigid);
+    if(floor && state.seesaws.includes(p))floor.seesaw=p;
+    return floor;
+  }).filter(Boolean);
 }
 function plankBase(p,body,rigid=false) {
   const floor=plankSurface(p,body,rigid);
@@ -255,6 +282,48 @@ function updatePlanks(state, parents, dt) {
   }
   return riding;
 }
+// A sprung board rebounds around its pivot. Grounded riders follow its surface;
+// it only launches a rider when an actual landing transfers angular momentum.
+function advanceSeesaws(state, parents, dt) {
+  for(const board of state.seesaws) {
+    const riders=state.fish.filter(f=>!parents.has(f)&&plankBase(board,f));
+    const previous={...board};
+    board.omega+=(70*(SEESAW_REST-board.angle)-10*board.omega)*dt;
+    board.angle=Math.max(-SEESAW_LIMIT,Math.min(SEESAW_LIMIT,board.angle+board.omega*dt));
+    if(Math.abs(board.angle)===SEESAW_LIMIT)board.omega=0;
+    placeSeesaw(board);
+    for(const rider of riders){
+      const floor=plankSurface(board,rider);
+      if(!floor)continue;
+      const group=passengers(rider,parents);
+      const old=plankSurface(previous,rider);
+      sweep(group,[...solids(state),...state.boxes,...state.fish.filter(f=>!group.includes(f))],'y',floor.y-old.y,state.level);
+    }
+  }
+}
+function impactSeesaw(board, lander, group, state, parents, fallSpeed) {
+  const arm=lander.x+lander.width/2-board.pivotX;
+  const mass=group.reduce((sum,f)=>sum+f.weight,0);
+  const inertia=board.weight*board.width**2/12+mass*arm**2;
+  const impulse=mass*fallSpeed*arm;
+  const targets=state.fish.filter(f=>!group.includes(f)&&!parents.has(f)&&plankBase(board,f));
+  const loads=targets.map(f=>({f,arm:f.x+f.width/2-board.pivotX,mass:passengers(f,parents).reduce((sum,r)=>sum+r.weight,0)}));
+  board.omega+=impulse/inertia;
+  const loadedInertia=inertia+loads.reduce((sum,l)=>sum+l.mass*l.arm**2,0);
+  const angularSpeed=impulse/loadedInertia;
+  // Normal hops rock the board, but a drop from above is needed for a launch.
+  if(fallSpeed<PHYSICS.jump*1.1)return;
+  for(const load of loads){
+    const kick=-angularSpeed*load.arm*1.85;
+    if(kick<PHYSICS.jump*0.55)continue;
+    const f=load.f;
+    f.vy=-Math.min(1100,kick);
+    f.swingVX=Math.sign(load.arm)*Math.min(390,kick*0.43);
+    f.grounded=false;f.support='空中';
+    // Leave the contact immediately even if this fish's gravity step already ran.
+    f.y-=0.2;
+  }
+}
 export function step(state, input, dt) {
   if (state.paused || state.completed) return;
   const LEVEL=state.level;
@@ -266,6 +335,7 @@ export function step(state, input, dt) {
   const dash=input.dash?2:1;
   let parents=contacts(state.fish);
   const plankRiders=updatePlanks(state,parents,dt);
+  advanceSeesaws(state,parents,dt);
   const seat=advanceSwings(state,parents,active,dt);
   if(jumping)parents.delete(active);
   const moving=passengers(active,parents);
@@ -317,7 +387,8 @@ export function step(state, input, dt) {
       sweep(targetGroup,[...solids(state),...state.boxes,...state.fish.filter(f=>!targetGroup.includes(f)&&!moving.includes(f))],'x',desiredX*factor,LEVEL);
     }
   }
-  const baseFloor=plankRiders.has(active)&&!jumping?plankFloors(state,active)[0]:null;
+  const baseFloor=!jumping && (plankRiders.has(active)||state.seesaws.some(p=>plankBase(p,active)))
+    ? plankFloors(state,active).find(p=>Math.abs(active.y+active.height-p.y)<0.1):null;
   const plankSides=[];
   for(const p of state.planks){
     if(Math.abs(p.angle)>0.08)continue;
@@ -363,6 +434,7 @@ export function step(state, input, dt) {
         root.grounded=true;root.swingVX=0;
         const land=obstacles.find(p=>across(root,p) && Math.abs(root.y+root.height-p.y)<0.1);
         root.support=land?.label || '平台';
+        if(land?.seesaw)impactSeesaw(land.seesaw,root,group,state,parents,root.vy);
       }
       root.vy=0;
     }

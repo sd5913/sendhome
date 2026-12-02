@@ -28,6 +28,7 @@
 | 关卡 5 · 叠罗汉取钥匙 | 钥匙挂在 8 字形摆动的气球上；把三条鱼叠起来，A 在气球降到低点时起跳 | [`levels/level-5.json`](levels/level-5.json) |
 | 关卡 6 · 荡过断崖 | 秋千自动往返，踏板上的总重量越大，摆动越慢。等秋千靠近时跳上去，再借势跳到对岸。 | [`levels/level-6.json`](levels/level-6.json) |
 | 关卡 7 · 配重搭桥 | 重箱开局就放在木板的靠岸端，让 C 留在这一端和箱子一起当配重，A、B 先沿木板过到对岸；C 最后在长木板翻落前冲刺起跳。 | [`levels/level-7.json`](levels/level-7.json) |
+| 关卡 8 · 跷跷板接力 | A 在跷跷板右端等候，C 从阶梯跳下来砸左端，把 A 弹上右岸。A 持续踩住按钮，让 B 和 C 经伸出的踏板上岸；A 一松脚，踏板就会收回。 | [`levels/level-8.json`](levels/level-8.json) |
 | 机关测试场 | 推箱、压板、钥匙门、冲刺破门 | [`levels/mechanics-test.json`](levels/mechanics-test.json) |
 
 ### 操作
@@ -111,6 +112,7 @@ Three fish with different sizes, weights and speeds must work together through a
 | Level 5 · Tower of Fish | The key hangs from a balloon drifting in a figure-8; stack all three fish and let A jump when the balloon dips to its lowest point. |
 | Level 6 · Swing Across | The swing moves on its own and slows with more weight on board. Time your jump onto the seat, then use its momentum to reach the far bank. |
 | Level 7 · Counterweight Bridge | The heavy crate starts on the shoreward end of the plank. Keep C there beside it to counterbalance the plank while A and B cross. C goes last, dashing and jumping before the plank tips down. |
+| Level 8 · Seesaw Relay | Have A wait on the right end. C jumps down from the steps onto the left end, launching A to the right bank. A holds down the button while B and C use the extended platform to reach the bank; it retracts as soon as A steps off. |
 | Mechanics Test | Crates, plates, key doors and dash-breaking in one sandbox. |
 
 ### Controls

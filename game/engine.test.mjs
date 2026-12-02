@@ -418,10 +418,56 @@ test('level 7: C sets the counterweight, both light fish cross and C follows bef
  assert.equal(s.falls,0);
 });
 
+test('level 8: a normal hop rocks the seesaw without launching its passenger',()=>{
+ const s=createState(read('level-8')),[a,,c]=s.fish,[board]=s.seesaws;
+ c.x=525;c.y=board.pivotY+(561-board.pivotX)*Math.tan(board.angle)-c.height;
+ s.selected=2;tick(s,20);tick(s,1,{jump:true});
+ for(let i=0;i<150;i++){
+  tick(s,1);
+  assert.ok(a.vy>=0,'A stays aboard during a normal hop');
+ }
+ assert.equal(a.support,'跷跷板');
+ assert.equal(s.platePlatforms[0].active,false);
+});
+
+test('level 8: C launches A, then A holds the step open for both companions',()=>{
+ const s=createState(read('level-8')),[a,b,c]=s.fish,[bridge]=s.platePlatforms;
+ assert.throws(()=>validateLevel({...s.level,plates:[]}),/Missing platform plate reference/);
+ const go=(f,x,dash=false)=>{
+  for(let i=0;i<500 && f.x<x && !s.completed;i++)tick(s,1,{axis:1,dash});
+  assert.ok(f.x>=x || s.completed,`fish ${f.id} at ${f.x},${f.y}; expected x=${x}; falls=${s.falls}`);
+ };
+ const jump=(f,x,dash=false)=>{tick(s,1,{axis:1,dash,jump:true});go(f,x,dash);};
+ const climb=f=>{for(const x of [260,310,360,414]){jump(f,x);tick(s,105);}};
+ tick(s,20);s.selected=2;climb(c);
+ assert.equal(c.support,'石阶');
+ jump(c,522);
+ for(let i=0;i<250 && a.vy>=-500;i++)tick(s,1);
+ assert.ok(a.vy < -PHYSICS.jump && a.swingVX>0 && !a.grounded);
+ assert.equal(bridge.active,false);
+ s.selected=0;go(a,1100);tick(s,140);
+ assert.ok(a.arrived && bridge.active);
+ tick(s,22,{axis:-1});
+ assert.equal(bridge.active,false,'releasing the button retracts the step');
+ go(a,1116);tick(s,1);
+ assert.equal(bridge.active,true);
+ for(const [id,f] of [[2,c],[1,b]]){
+  s.selected=id;
+  if(id===1){go(f,150);climb(f);jump(f,550);tick(s,125);}
+  go(f,688);
+  jump(f,id===2?803:819,id===2);tick(s,112);
+  assert.equal(f.support,'伸出踏板');
+  go(f,918);jump(f,id===2?1022:1067);tick(s,115);
+  assert.ok(f.arrived && bridge.active);
+ }
+ assert.ok(s.completed);
+ assert.equal(s.falls,0);
+});
+
 test('deployment packages exactly one engine and app for every level',()=>{
  const dir=mkdtempSync(join(tmpdir(),'sendhome-shared-'));
  const output=join(dir,'site');const result=spawnSync('python3',['scripts/build_site.py',output],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
- for(const id of ['level-6','level-7'])assert.deepEqual(JSON.parse(readFileSync(join(output,'levels',id+'.json'))),read(id));
+ for(const id of ['level-6','level-7','level-8'])assert.deepEqual(JSON.parse(readFileSync(join(output,'levels',id+'.json'))),read(id));
  const files=readdirSync(join(output,'game'));assert.equal(files.filter(f=>/^engine\..*\.mjs$/.test(f)).length,1);assert.equal(files.filter(f=>/^app\..*\.mjs$/.test(f)).length,1);
  assert.deepEqual(readdirSync(join(output,'level-1')),['index.html']);assert.deepEqual(readdirSync(join(output,'game-whitebox')),['index.html']);
  const html=readFileSync(join(output,'game/index.html'),'utf8');assert.match(html,/app\.[0-9a-f]+\.mjs/);

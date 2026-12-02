@@ -1,0 +1,30 @@
+{
+  "id": "level-8",
+  "title": "第八课，跷跷板接力",
+  "title_en": "Lesson 8 · Seesaw Relay",
+  "subtitle": "重鱼从阶梯上跳下，小鱼借力飞到右岸，踩住按钮接应伙伴。",
+  "subtitle_en": "Drop the heavy fish from the stairs, launch the little fish, and hold the button for the others.",
+  "help": "让 A 站在跷跷板右端。让 C 爬上阶梯，从高处跳到跷跷板左端，把 A 弹上右岸。切换到 A，踩住按钮别挪开；再让 B、C 跳上伸出的踏板，到右岸集合。",
+  "help_en": "Park A on the right end of the seesaw. Climb the stairs with C and jump down onto the left end to launch A to the right bank. Switch to A and keep the button pressed. Then take B and C across the extended step to the checkpoint.",
+  "width": 1152,
+  "height": 648,
+  "spawns": [{"x": 710, "y": 490}, {"x": 72, "y": 504}, {"x": 164, "y": 468}],
+  "platforms": [
+    {"x": 0, "y": 540, "width": 756, "height": 108, "label": "左岸", "label_en": "Left bank"},
+    {"x": 252, "y": 490, "width": 212, "height": 50, "label": "石阶", "label_en": "Stone stairs"},
+    {"x": 302, "y": 440, "width": 162, "height": 50, "label": "石阶", "label_en": "Stone stairs"},
+    {"x": 352, "y": 390, "width": 112, "height": 50, "label": "石阶", "label_en": "Stone stairs"},
+    {"x": 402, "y": 338, "width": 62, "height": 52, "label": "石阶", "label_en": "Stone stairs"},
+    {"x": 990, "y": 365, "width": 162, "height": 283, "label": "右岸", "label_en": "Right bank"}
+  ],
+  "seesaws": [{"pivotX": 615, "pivotY": 514, "width": 258, "height": 10, "weight": 1.5}],
+  "plates": [{"id": "upper-button", "x": 1094, "y": 357, "width": 54, "height": 8, "surfaceY": 365, "threshold": 1}],
+  "platePlatforms": [{"x": 800, "y": 452, "width": 190, "height": 14, "plateId": "upper-button"}],
+  "goal": {"x": 990, "y": 215, "width": 162, "height": 150},
+  "labels": [
+    {"x": 42, "y": 100, "text": "LV 8", "text_en": "LV 8"},
+    {"x": 437, "y": 232, "text": "C 从阶梯跳下 ↘", "text_en": "C: jump down from the stairs ↘"},
+    {"x": 680, "y": 414, "text": "A 在板尖等候 ↓", "text_en": "A: wait at the tip ↓"},
+    {"x": 918, "y": 190, "text": "踩住按钮，伸出踏板", "text_en": "Hold the button to extend the step"}
+  ]
+}

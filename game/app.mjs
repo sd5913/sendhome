@@ -203,6 +203,42 @@ function drawPlank({x,y,width,height,angle}){
   ctx.stroke();
   ctx.restore();
 }
+function drawSeesaw({x,y,width,height,angle,pivotX,pivotY}){
+  ctx.save();
+  // The yellow fulcrum stays in world space, independent of the board transform.
+  ctx.fillStyle='#e6b543';ctx.strokeStyle='#72531f';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(pivotX,pivotY);ctx.lineTo(pivotX-17,pivotY+35);
+  ctx.lineTo(pivotX+17,pivotY+35);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.roundRect(pivotX-21,pivotY+33,42,6,3);ctx.fill();ctx.stroke();
+  ctx.restore();
+
+  drawPlank({x,y,width,height,angle});
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  // Colour the impact end and launch end differently, without changing the board outline.
+  const end=width*0.2, stripe=Math.min(4,height*0.4);
+  ctx.fillStyle='#e38b65';ctx.fillRect(2,1,end,stripe);
+  ctx.fillStyle='#87d7bd';ctx.fillRect(width-end-2,1,end,stripe);
+  ctx.restore();
+
+  ctx.save();ctx.fillStyle='#ffdb68';ctx.strokeStyle='#72531f';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(pivotX,pivotY,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function drawPlatePlatform({x,y,width,height,active}){
+  ctx.save();ctx.lineWidth=2;
+  if(active){
+    ctx.fillStyle=MECH.plate;ctx.strokeStyle='#214d45';
+    ctx.beginPath();ctx.roundRect(x,y,width,height,4);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#8fe3b4';ctx.fillRect(x+2,y+1,Math.max(0,width-4),Math.min(4,height*0.4));
+  }else{
+    // Only show a short, hollow housing on the destination side, not a standable span.
+    const housing=Math.min(28,width);
+    ctx.strokeStyle='#214d45';ctx.setLineDash([4,3]);
+    ctx.strokeRect(x+width-housing,y,housing,height);
+  }
+  ctx.restore();
+  if(!active)chip(t('chip.platformRetracted'),x+width,y+height+18,13,'#2d5a6b','right');
+}
 function render(dt=0){
   const active=state.fish[state.selected];
   const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
@@ -243,6 +279,8 @@ function render(dt=0){
     ctx.strokeStyle='#2f4a6f';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(p.x,p.y,p.width,p.height,6);ctx.stroke();
   }
   for(const plank of state.planks||[])drawPlank(plank);
+  for(const seesaw of state.seesaws||[])drawSeesaw(seesaw);
+  for(const platform of state.platePlatforms||[])drawPlatePlatform(platform);
   for(const p of state.plates){
     ctx.fillStyle=p.on?'#8fe3b4':MECH.plate;
     ctx.fillRect(p.x,p.y,p.width,p.height);

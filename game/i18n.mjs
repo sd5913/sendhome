@@ -53,6 +53,7 @@ const DICT = {
   'game.paused': ['已暂停', 'Paused'],
   'game.pausedSub': ['按 Esc 或点击继续', 'Press Esc or click to resume'],
   'chip.plateDoor': ['压板门', 'Plate door'],
+  'chip.platformRetracted': ['踏板已收起', 'Platform retracted'],
   'chip.keyDoor': ['钥匙门', 'Key door'],
   'chip.breakDoor': ['撞击门', 'Break door'],
   'chip.box': ['箱子', 'Crate'],
@@ -65,12 +66,15 @@ const DICT = {
     'Current too strong: your group weighs {weight}, need {min} to hold. Carry a light fish on a heavy one.'
   ],
   'msg.currentHeld': ['重量足够，稳住了水流。', 'Heavy enough — holding steady in the current.'],
+  'msg.levelComplete': ['{title}完成！三条鱼已在检查点集合。', '{title} cleared! All three fish have reached the checkpoint.'],
   'support.platform': ['平台', 'ground'],
   'support.air': ['空中', 'in the air'],
   'support.start': ['起点平台', 'start platform'],
   'support.spawn': ['出生点', 'spawn'],
   'support.swing': ['秋千', 'swing'],
-  'support.plank': ['配重木板', 'counterweight plank']
+  'support.plank': ['配重木板', 'counterweight plank'],
+  'support.seesaw': ['跷跷板', 'seesaw'],
+  'support.platePlatform': ['伸出踏板', 'extendable platform']
 };
 export function t(key, vars) {
   const row = DICT[key];
@@ -100,12 +104,17 @@ export function supportText(text, level) {
   if (text === '出生点') return t('support.spawn');
   if (text === '秋千') return t('support.swing');
   if (text === '配重木板') return t('support.plank');
+  if (text === '跷跷板') return t('support.seesaw');
+  if (text === '伸出踏板') return t('support.platePlatform');
   const fish = /^鱼 ([ABC])$/.exec(text);
   return fish ? `Fish ${fish[1]}` : text;
 }
 export function translateMessage(message, level) {
   if (lang === 'zh' || !message) return message;
   if (level && message === level.help) return levelText(level, 'help');
+  if (level && message === `${level.title}完成！三条鱼已在检查点集合。`) {
+    return t('msg.levelComplete', { title: levelText(level, 'title') });
+  }
   if (message === '重量足够，稳住了水流。') return t('msg.currentHeld');
   const current = /^水流太强：当前总重 (\d+)，至少需要 (\d+)/.exec(message);
   if (current) return t('msg.currentStrong', { weight: current[1], min: current[2] });
