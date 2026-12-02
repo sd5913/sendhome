@@ -261,18 +261,54 @@ test('a swing carries a fish stack, blocks it at obstacles, and resets independe
  const other=createState(level);
  c.x=seat.x+18;c.y=seat.y-c.height;
  a.x=c.x+6;a.y=c.y-a.height;
- tick(s,30,{axis:1}); // the selected rider can pump even from the top of the stack
- assert.ok(seat.angle>seat.restAngle);
+ tick(s,30);
+ assert.ok(seat.angle>-seat.arc);
  assert.ok(Math.abs(c.y+c.height-seat.y)<1e-6);
  assert.ok(Math.abs(a.y+a.height-c.y)<1e-6);
  assert.ok(Math.abs(a.x-c.x-6)<1e-6);
- assert.equal(other.swings[0].angle,seat.restAngle);
+ assert.equal(other.swings[0].angle,-seat.arc);
  const wall={x:c.x+c.width+12,y:c.y-60,width:14,height:180};
  s.level={...level,platforms:[...level.platforms,wall]};
- tick(s,120,{axis:1});
+ for(let i=0;i<120 && seat.omega>0;i++)tick(s,1);
+ assert.equal(seat.omega,0);
  assert.ok(c.x+c.width>wall.x-6 && c.x+c.width<=wall.x);
  assert.equal(overlaps(c,wall),false);
  assert.ok(Math.abs(c.y+c.height-seat.y)<1e-6);
+});
+
+test('an automatic swing keeps cycling, slows gradually under total weight, and speeds up after release',()=>{
+ const level=read('level-6');
+ const empty=createState(level),[idle]=empty.swings;
+ tick(empty,160);
+ assert.ok(idle.angle>0 && idle.omega>0);
+ tick(empty,160);
+ assert.ok(idle.omega<0);
+ tick(empty,160);
+ assert.ok(idle.omega>0);
+ const loaded=ids=>{
+  const s=createState(level),[seat]=s.swings;
+  const initialRate=seat.rate;
+  for(const [i,id] of ids.entries()){
+   const f=s.fish[id];f.x=seat.x+20;
+   f.y=(i?s.fish[ids[i-1]].y:seat.y)-f.height;
+  }
+  tick(s,1,{axis:1});
+  assert.ok(seat.rate<initialRate && seat.rate>initialRate-0.02);
+  tick(s,100);
+  return s;
+ };
+ const light=loaded([0]),heavy=loaded([2]),stack=loaded([2,0]);
+ const lightWithInput=loaded([0]);
+ tick(light,30,{axis:-1});
+ tick(lightWithInput,30,{axis:1});
+ assert.equal(light.swings[0].angle,lightWithInput.swings[0].angle);
+ assert.ok(light.swings[0].rate>heavy.swings[0].rate);
+ assert.ok(heavy.swings[0].rate>stack.swings[0].rate);
+ const [seat]=heavy.swings, slow=seat.rate;
+ heavy.selected=2;
+ tick(heavy,1,{jump:true});
+ tick(heavy,1);
+ assert.ok(seat.rate>slow && seat.rate<slow+0.02);
 });
 
 test('level 6: all three fish can ride, release with momentum and land with no falls',()=>{
@@ -280,17 +316,17 @@ test('level 6: all three fish can ride, release with momentum and land with no f
  for(const id of [2,1,0]){
   s.selected=id;
   const fish=s.fish[id];
-  tick(s,260);
-  assert.ok(Math.abs(seat.angle-seat.restAngle)<0.001);
   for(let i=0;i<90 && fish.x+fish.width<244;i++)tick(s,1,{axis:1});
+  for(let i=0;i<700 && !(seat.angle < -0.35 && seat.omega<0);i++)tick(s,1);
+  assert.ok(seat.angle < -0.35 && seat.omega<0);
   tick(s,1,{axis:1,jump:true});
   for(let i=0;i<100 && fish.support!=='秋千';i++){
    const offset=seat.x+seat.width/2-fish.x-fish.width/2;
    tick(s,1,{axis:Math.abs(offset)>4?Math.sign(offset):0});
   }
   assert.equal(fish.support,'秋千');
-  for(let i=0;i<240 && seat.angle<0.72;i++)tick(s,1,{axis:1});
-  assert.ok(seat.omega>0 && seat.angle>=0.72);
+  for(let i=0;i<600 && !(seat.angle>=0.69 && seat.omega>0);i++)tick(s,1);
+  assert.ok(seat.omega>0 && seat.angle>=0.69);
   tick(s,1,{axis:1,jump:true});
   assert.ok(fish.swingVX>0 && fish.vy < -PHYSICS.jump);
   for(let i=0;i<180 && !fish.arrived;i++)tick(s,1,{axis:1});

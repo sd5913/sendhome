@@ -5,10 +5,9 @@ export const SPECS = [
   { name: '鱼 C', width: 2*TILE, height: 2*TILE, weight: 4, speed: 1, color: '#92b86b' }
 ];
 export const PHYSICS = { gravity: 1500, jump: 600, speed: 180 };
-const SWING_LIMIT = 1; // radians from vertical, each side
-const SWING_DRIVE = 8; // angular acceleration from shifting weight on the seat
-const SWING_RETURN = 8;
-const SWING_MAX_SPEED = 1.4; // keep the release readable and the landing controllable
+const SWING_LIMIT = 1; // maximum arc on either side, in radians
+const SWING_RATE = 1.65; // unloaded cycle rate in radians per second
+const SWING_MASS = 5; // effective inertia of the empty seat, in fish weight units
 function placeSwing(swing) {
   swing.x=swing.pivotX+Math.sin(swing.angle)*swing.length-swing.width/2;
   swing.y=swing.pivotY+Math.cos(swing.angle)*swing.length;
@@ -27,7 +26,7 @@ export function validateLevel(level) {
   for(const s of level.swings||[]) {
     if(!s || !['pivotX','pivotY','length','width','height'].every(k=>Number.isFinite(s[k])) ||
        s.length<=0 || s.width<=0 || s.height<=0 ||
-       !Number.isFinite(s.restAngle) || Math.abs(s.restAngle)>SWING_LIMIT) throw Error('Invalid swing');
+       !Number.isFinite(s.arc) || s.arc<=0 || s.arc>SWING_LIMIT) throw Error('Invalid swing');
   }
   for(const k of level.keys||[]) if(k.motion && !['figure8'].includes(k.motion.type)) throw Error('Unknown key motion');
   for(const k of level.keys||[]) if(k.motion && !['cx','cy','ax','ay','period'].every(f=>Number.isFinite(k.motion[f]))) throw Error('Invalid key motion');
@@ -55,7 +54,7 @@ export function createState(level) {
     return key;
   });
   const swings=copy(level.swings).map(s=>{
-    const swing={...s,angle:s.restAngle,omega:0,vx:0,vy:0,label:'秋千'};
+    const swing={...s,phase:0,rate:SWING_RATE,angle:-s.arc,omega:0,vx:0,vy:0,label:'秋千'};
     placeSwing(swing);
     return swing;
   });
@@ -125,7 +124,7 @@ function sweep(group, obstacles, axis, delta, level) {
 }
 // The pendulum moves a horizontal, solid seat. Carry contact trees as one
 // group, so a stacked rider cannot be squeezed into a cliff or another fish.
-function advanceSwings(state, parents, active, axis, dt) {
+function advanceSwings(state, parents, active, dt) {
   let activeSeat=null;
   for(const seat of state.swings) {
     const fish=state.fish.filter(f=>!parents.has(f)&&onSwing(f,seat)).flatMap(f=>passengers(f,parents));
@@ -133,12 +132,13 @@ function advanceSwings(state, parents, active, axis, dt) {
     const boxRiders=state.fish.filter(f=>!parents.has(f)&&boxes.some(b=>onSwing(f,b))).flatMap(f=>passengers(f,parents));
     const riders=[...new Set([...fish,...boxRiders,...boxes])];
     if(riders.includes(active))activeSeat=seat;
-    const gravity=PHYSICS.gravity/seat.length;
-    const accel=riders.length
-      ? -gravity*Math.sin(seat.angle) + (activeSeat===seat?SWING_DRIVE*axis:0) - 1.15*seat.omega
-      : -(gravity+SWING_RETURN)*Math.sin(seat.angle-seat.restAngle) - 6*seat.omega;
-    const omega=Math.max(-SWING_MAX_SPEED,Math.min(SWING_MAX_SPEED,seat.omega+accel*dt));
-    const angle=Math.max(-SWING_LIMIT,Math.min(SWING_LIMIT,seat.angle+omega*dt));
+    // A driven pendulum keeps its full arc. Load increases effective inertia:
+    // the same drive takes longer to complete a cycle, without a speed snap.
+    const mass=SWING_MASS+riders.reduce((sum,rider)=>sum+rider.weight,0);
+    const targetRate=SWING_RATE*Math.sqrt(SWING_MASS/mass);
+    seat.rate+=(targetRate-seat.rate)*-Math.expm1(-dt*14/mass);
+    const phase=(seat.phase+seat.rate*dt)%(2*Math.PI);
+    const angle=-seat.arc*Math.cos(phase);
     const next={...seat,angle};
     placeSwing(next);
     const group=[seat,...riders];
@@ -148,10 +148,13 @@ function advanceSwings(state, parents, active, axis, dt) {
     const sy=sweep(group,obstacles,'y',dy,state.level);
     if(Math.abs(dx-sx)>1e-5 || Math.abs(dy-sy)>1e-5) {
       for(const body of group){body.x-=sx;body.y-=sy;}
+      // Reverse at the current angle rather than advancing through the obstacle.
+      seat.phase=(2*Math.PI-seat.phase)%(2*Math.PI);
       seat.omega=seat.vx=seat.vy=0;
     }else{
+      seat.phase=phase;
+      seat.omega=(angle-seat.angle)/dt;
       seat.angle=angle;
-      seat.omega=(angle===SWING_LIMIT&&omega>0 || angle===-SWING_LIMIT&&omega<0)?0:omega;
       seat.vx=sx/dt;seat.vy=sy/dt;
     }
   }
@@ -167,7 +170,7 @@ export function step(state, input, dt) {
   const jumping=!!input.jump && active.grounded;
   const dash=input.dash?2:1;
   let parents=contacts(state.fish);
-  const seat=advanceSwings(state,parents,active,input.axis||0,dt);
+  const seat=advanceSwings(state,parents,active,dt);
   if(jumping)parents.delete(active);
   const moving=passengers(active,parents);
   const load=moving.slice(1).reduce((sum,f)=>sum+f.weight,0);
@@ -185,7 +188,7 @@ export function step(state, input, dt) {
     if(current) state.message='重量足够，稳住了水流。';
     else if(state.message && (state.message.startsWith('水流太强')||state.message.startsWith('重量足够'))) state.message=state.level.help;
   }
-  // On the seat, left/right pumps the swing instead of walking off it.
+  // Riders stay planted until they jump; steering never drives the seat.
   // A jump keeps the seat's tangential velocity until the fish lands.
   if(seat) {
     active.vx=jumping?active.vx:0;

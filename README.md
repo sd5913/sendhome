@@ -26,7 +26,7 @@
 | 关卡 3 · 撞门与分工 | 石屋的鱼冲刺撞门；右侧的鱼推箱上压板、再踩箱子跳过矮墙 | [`levels/level-3.json`](levels/level-3.json) · [`lv3`](design/levels/lv3-blueprint.jpg) |
 | 关卡 4 · 逆流渡桥 | 石桥上有强水流，轻鱼会被冲下悬崖；让 C 驮着 A 或 B 分批过桥 | [`levels/level-4.json`](levels/level-4.json) |
 | 关卡 5 · 叠罗汉取钥匙 | 钥匙挂在 8 字形摆动的气球上；把三条鱼叠起来，A 在气球降到低点时起跳 | [`levels/level-5.json`](levels/level-5.json) |
-| 关卡 6 · 荡过断崖 | 先跳上秋千踏板，用 `←` / `→` 驱动摆动，再借势跳向对岸。同一张秋千空载后会回到左侧，三条鱼可依次过崖。 | [`levels/level-6.json`](levels/level-6.json) |
+| 关卡 6 · 荡过断崖 | 秋千自动往返，踏板上的总重量越大，摆动越慢。等秋千靠近时跳上去，再借势跳到对岸。 | [`levels/level-6.json`](levels/level-6.json) |
 | 机关测试场 | 推箱、压板、钥匙门、冲刺破门 | [`levels/mechanics-test.json`](levels/mechanics-test.json) |
 
 ### 操作
@@ -108,7 +108,7 @@ Three fish with different sizes, weights and speeds must work together through a
 | Level 3 · Break & Split | The fish in the stone room must dash through a break door; the right-hand fish pushes the crate onto a plate and then stands on the crate to clear the tall wall. |
 | Level 4 · Against the Current | A strong current sweeps light fish off the bridge; C has to carry A or B across one at a time (total weight ≥ 4). |
 | Level 5 · Tower of Fish | The key hangs from a balloon drifting in a figure-8; stack all three fish and let A jump when the balloon dips to its lowest point. |
-| Level 6 · Swing Across | Jump onto the swing seat first, use `←` / `→` to drive the swing, then use its momentum to jump to the far side. The same swing returns to the left when empty, so all three fish can cross one at a time. |
+| Level 6 · Swing Across | The swing moves on its own and slows with more weight on board. Time your jump onto the seat, then use its momentum to reach the far bank. |
 | Mechanics Test | Crates, plates, key doors and dash-breaking in one sandbox. |
 
 ### Controls
