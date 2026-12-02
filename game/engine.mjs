@@ -422,8 +422,9 @@ function liftBoxes(state, group, parents, rise) {
   }
   return lifted;
 }
-export function step(state, input, dt) {
+export function step(state, input, dt, {movementScale=1,preserveVelocity=false}={}) {
   if (state.paused || state.completed) return;
+  if(!Number.isFinite(movementScale)||movementScale<=0)throw Error('Invalid movement scale');
   const LEVEL=state.level;
   state.elapsed += dt;
   for(const k of state.keys) if(k.motion&&!k.collected)placeKey(k,state.elapsed);
@@ -439,12 +440,13 @@ export function step(state, input, dt) {
   if(jumping)parents.delete(active);
   const moving=passengers(active,parents);
   const load=moving.slice(1).reduce((sum,f)=>sum+f.weight,0);
-  for(const f of state.fish) f.vx=0;
+  if(!preserveVelocity)for(const f of state.fish) f.vx=0;
   // A current sweeps any group lighter than its minWeight: control is lost and
   // the water carries the fish toward the cliff. A heavy enough carrier (with
   // the small fish on its back) keeps its footing and can walk through.
   const current=state.currents.find(c=>moving.some(f=>overlaps(f,c)));
   const groupWeight=active.weight+load;
+  const horizontalScale=current && groupWeight<current.minWeight?1:movementScale;
   if(current && groupWeight<current.minWeight){
     active.vx=(current.direction||-1)*current.push;
     state.message=`水流太强：当前总重 ${groupWeight}，至少需要 ${current.minWeight} 才能站稳。让重鱼驮着轻鱼一起过。`;
@@ -459,7 +461,7 @@ export function step(state, input, dt) {
     active.vx=jumping?active.vx:0;
     if(jumping)active.swingVX=seat.vx;
   }
-  const desiredX=(active.vx+(seat&&!jumping?0:active.swingVX||0))*dt;
+  const desiredX=(active.vx*horizontalScale+(seat&&!jumping?0:active.swingVX||0))*dt;
   for(const door of state.doors) if(door.type==='break' && !door.broken && input.dash && Math.abs(active.vx)>=(door.breakSpeed||500) && moving.some(f=>overlaps({...f,x:f.x+desiredX},door))) {door.broken=true;door.open=true;}
   for(const box of state.boxes) {
     if(active.weight<=box.force || !moving.some(f=>overlaps({...f,x:f.x+desiredX},box)))continue;
@@ -498,14 +500,14 @@ export function step(state, input, dt) {
        active.y+active.height>p.y+0.001 && active.y<p.y+p.height-0.001){
       // A push supplies a bounded horizontal velocity; the shore friction then
       // slows the plank when contact with the pusher is lost.
-      const push=desiredX/dt*active.weight/(active.weight+p.weight);
+      const push=desiredX/(dt*horizontalScale)*active.weight/(active.weight+p.weight);
       if(Math.abs(push)>Math.abs(p.vx) || Math.sign(push)!==Math.sign(p.vx))p.vx=push;
     }
   }
   const dx=sweep(moving,[...solids(state),...plankSides,...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'x',desiredX,LEVEL);
   const newFloor=baseFloor&&plankFloors(state,active)[0];
   if(newFloor)sweep(moving,[...solids(state),...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'y',newFloor.y-baseFloor.y,LEVEL);
-  for(const f of moving) f.vx=dx/dt;
+  for(const f of moving) f.vx=dx/(dt*horizontalScale);
   // Jump carries the same momentum: v = jump * ownWeight / totalWeight, so a
   // rider heavier than the carrier leaves almost no lift at all.
   if(jumping) {active.vy=-PHYSICS.jump*active.weight/(active.weight+load)+(seat?.vy??plankRiders.get(active)??0);active.grounded=false;}

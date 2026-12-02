@@ -587,7 +587,7 @@ function frame(t){
           if(role===lanRole)input={axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash};
           if(!input)input={axis:0,jump:false,dash:false};
           state.selected=role;
-          step(state,{axis:input.axis,jump:input.jump,dash:input.dash},1/360);
+          step(state,{axis:input.axis,jump:input.jump,dash:input.dash},1/360,{movementScale:3,preserveVelocity:true});
         }
         state.selected=lanRole;
         if(t-lanLastSnapshotPost>50&&!lanSnapshotInFlight){

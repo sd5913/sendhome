@@ -4,7 +4,7 @@ import {readFileSync,readdirSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {createState,step,loadInfo,overlaps,validateLevel,PHYSICS,fishAt} from './engine.mjs';
+import {createState,step,loadInfo,overlaps,validateLevel,PHYSICS,fishAt,SPECS} from './engine.mjs';
 const read=name=>JSON.parse(readFileSync(new URL('../levels/'+name+'.json',import.meta.url)));
 const tick=(s,n,input={})=>{for(let i=0;i<n;i++)step(s,input,1/120);};
 const fresh=()=>createState(read('mechanics-test'));
@@ -26,6 +26,27 @@ test('movement, jumping, carrier load and contacts are identical in every map',(
   assert.ok(Math.abs(b.x-before-45)<0.001);assert.equal(loadInfo(s,b).load,1);assert.equal(overlaps(a,b),false);
   s.selected=0;step(s,{jump:true},1/120);assert.equal(loadInfo(s,b).load,0);assert.ok(a.vy<0);
  }
+});
+test('LAN substeps keep full player movement speed and retain each fish velocity',()=>{
+ const s=createState(read('level-1')),floor=s.level.platforms.find(p=>p.x===72&&p.y===576);
+ for(const [i,f] of s.fish.entries())Object.assign(f,{x:[96,208,344][i],y:floor.y-f.height,vx:0,vy:0,grounded:true});
+ const before=s.fish.map(f=>f.x);
+ for(let role=0;role<3;role++){
+  s.selected=role;
+  step(s,{axis:1},1/360,{movementScale:3,preserveVelocity:true});
+ }
+ for(let i=0;i<3;i++){
+  const expected=SPECS[i].speed*PHYSICS.speed/120;
+  assert.ok(Math.abs(s.fish[i].x-before[i]-expected)<0.001,`fish ${i} moved ${s.fish[i].x-before[i]} instead of ${expected}`);
+  assert.ok(Math.abs(s.fish[i].vx-SPECS[i].speed*PHYSICS.speed)<0.001);
+ }
+});
+test('LAN substeps do not amplify water-current movement',()=>{
+ const s=createState(read('level-4')),a=s.fish[0],current=s.currents[0];
+ Object.assign(a,{x:600,y:464,vx:0,vy:0,grounded:true});
+ const before=a.x;
+ step(s,{axis:1},1/360,{movementScale:3,preserveVelocity:true});
+ assert.ok(Math.abs(a.x-before-current.direction*current.push/360)<0.001);
 });
 test('weak fish cannot push boxes, strong fish can, closed doors stop boxes',()=>{
  for(const [id,canPush] of [[0,false],[1,true]]){
