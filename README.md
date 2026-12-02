@@ -66,7 +66,7 @@
 node scripts\lan_server.mjs
 ```
 
-查看主机的 Wi‑Fi IPv4 地址（Windows 可运行 `ipconfig`），三台电脑都打开 `http://主机Wi-Fi-IP:8080/game/`。在相同关卡页面点“局域网联机”：主机创建并设置至少 4 个字符的密码；其他两台输入同一密码即可加入，鱼 B、鱼 C 自动分配。房主负责物理运算和状态同步。若其他电脑无法访问，需在主机防火墙允许 TCP 8080，并确认 Wi‑Fi 未启用设备隔离。房间只在主机服务运行期间有效。
+查看主机的 Wi‑Fi IPv4 地址（Windows 可运行 `ipconfig`），三台电脑都打开 `http://主机Wi-Fi-IP:8080/game/`。在相同关卡页面点“局域网联机”：主机创建并设置至少 4 个字符的密码；其他两台输入同一密码即可加入，鱼 B、鱼 C 自动分配。房主负责物理运算和状态同步；客户端采用服务器实时推送、坐标插值以减少卡顿。若其他电脑无法访问，需在主机防火墙允许 TCP 8080，并确认 Wi‑Fi 未启用设备隔离。房间只在主机服务运行期间有效。
 
 ### 代码结构
 
@@ -146,7 +146,7 @@ Three fish with different sizes, weights and speeds must work together through a
 
 ### LAN co-op
 
-**Current LAN multiplayer entry: [Open the LAN game](http://192.168.0.214:8080/game/?level=level-1).** This is a private LAN address, not a public deployment. All players must be on the host's LAN, with the host computer powered on and `node scripts/lan_server.mjs` running. Select the same level; one player creates a room and the other two join with its password. If the host IP or network changes, use the new URL printed by the server. Publishing this link on GitHub does not keep the server running or make it reachable from outside the LAN.
+**Current LAN multiplayer entry: [Open the LAN game](http://192.168.0.214:8080/game/?level=level-1).** This is a private LAN address, not a public deployment. All players must be on the host's LAN, with the host computer powered on and `node scripts/lan_server.mjs` running. Select the same level; one player creates a room and the other two join with its password. State updates use server push and client-side position interpolation to reduce stutter. If the host IP or network changes, use the new URL printed by the server. Publishing this link on GitHub does not keep the server running or make it reachable from outside the LAN.
 
 GitHub Pages and Python static previews cannot host rooms. Run the Node LAN server and open its printed LAN IP URL on every computer. `localhost` on a teammate’s computer points to that teammate, not the host. Check `/api/health` for `sendhome-lan`; the room panel now detects static hosting and reports timeouts.
 

@@ -94,6 +94,11 @@ let lanRemoteInputs=[null,null,null];
 let lanLastInputPost=0;
 let lanLastSnapshotPost=0;
 let lanPolling=false;
+let lanInputInFlight=false;
+let lanSnapshotInFlight=false;
+let lanVisualFrom=null;
+let lanVisualTo=null;
+let lanVisualStart=0;
 let cameraX=0, cameraY=0, cameraReady=false;
 const keys=new Set(), touch={left:false,right:false,dash:false};
 const list=document.getElementById('fish-list');
@@ -108,7 +113,7 @@ rebuildFishList();
 const lanPanel=document.getElementById('lan-panel');
 const lanToggle=document.getElementById('lan-toggle');
 const lanStatus=document.getElementById('lan-status');
-const setLanStatus=message=>{lanStatus.textContent=message;};
+const setLanStatus=message=>{if(lanStatus.textContent!==message)lanStatus.textContent=message;};
 lanToggle.onclick=async()=>{
   lanPanel.hidden=!lanPanel.hidden;
   if(lanPanel.hidden||lanSession)return;
@@ -126,6 +131,7 @@ function enterLanRoom(session){
   picker.disabled=true;
   rebuildFishList();
   setLanStatus(lanHost?t('lan.hostCreated'):t('lan.joined'));
+  if(!lanHost)receiveLanEvents();
 }
 document.getElementById('lan-create').onclick=async()=>{
   const button=document.getElementById('lan-create');
@@ -145,15 +151,94 @@ document.getElementById('lan-join').onclick=async()=>{
 };
 function postLan(path,data){
   if(!lanSession)return;
-  lanRequest(path,{data}).catch(error=>setLanStatus(t('lan.disconnected',{error:error.message})));
+  return lanRequest(path,{data}).catch(error=>setLanStatus(t('lan.disconnected',{error:error.message})));
+}
+function captureLanPositions(source){
+  const result={};
+  for(const key of ['fish','boxes','planks','seesaws','swings','platePlatforms','crateTowers','keys']){
+    if(!Array.isArray(source[key]))continue;
+    result[key]=source[key].map(item=>{
+      const position={};
+      for(const field of ['x','y','angle'])if(Number.isFinite(item[field]))position[field]=item[field];
+      return position;
+    });
+  }
+  return result;
+}
+function createLanSnapshot(){
+  const {level,...snapshot}=state;
+  snapshot.fish=state.fish.map(fish=>{
+    const {drawn,...body}=fish;
+    return body;
+  });
+  return snapshot;
+}
+function applyLanInterpolation(now){
+  if(!lanSession||lanHost||!lanVisualFrom||!lanVisualTo)return;
+  const progress=Math.max(0,Math.min(1,(now-lanVisualStart)/75));
+  for(const [key,targets] of Object.entries(lanVisualTo)){
+    const objects=state[key]||[];
+    const sources=lanVisualFrom[key]||[];
+    for(let i=0;i<Math.min(objects.length,targets.length,sources.length);i++){
+      for(const [field,target] of Object.entries(targets[i])){
+        const from=sources[i][field];
+        objects[i][field]=Number.isFinite(from)?from+(target-from)*progress:target;
+      }
+    }
+  }
+}
+function updateLanState(data){
+  if(data.snapshot){
+    const now=performance.now();
+    applyLanInterpolation(now);
+    lanVisualFrom=captureLanPositions(state);
+    const snapshot=data.snapshot;
+    snapshot.level=LEVEL;
+    snapshot.selected=lanRole;
+    state=snapshot;
+    lanVisualTo=captureLanPositions(state);
+    lanVisualStart=now;
+  }
+  setLanStatus(t('lan.roomStatus',{n:data.players.filter(Boolean).length}));
+}
+async function receiveLanEvents(){
+  const session=lanSession;
+  while(lanSession===session&&!lanHost){
+    try{
+      const response=await fetch(`/api/rooms/events?roomId=${encodeURIComponent(session.roomId)}`,{headers:{Authorization:'Bearer '+session.token},cache:'no-store'});
+      if(!response.ok){
+        let body={};try{body=await response.json();}catch{}
+        throw Error(body.error||`服务器错误 (${response.status})`);
+      }
+      if(!response.body)throw Error('浏览器不支持实时同步');
+      const reader=response.body.getReader(),decoder=new TextDecoder();
+      let buffer='';
+      while(lanSession===session){
+        const {value,done}=await reader.read();
+        if(done)break;
+        buffer+=decoder.decode(value,{stream:true});
+        let boundary;
+        while((boundary=buffer.indexOf('\n\n'))>=0){
+          const block=buffer.slice(0,boundary);
+          buffer=buffer.slice(boundary+2);
+          const payload=block.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');
+          if(payload)updateLanState(JSON.parse(payload));
+        }
+      }
+      if(lanSession===session)throw Error('实时连接已断开');
+    }catch(error){
+      if(lanSession!==session)return;
+      setLanStatus(t('lan.disconnected',{error:error.message}));
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  }
 }
 setInterval(async()=>{
-  if(!lanSession||lanPolling)return;
+  if(!lanSession||!lanHost||lanPolling)return;
   lanPolling=true;
   try{
     const data=await lanRequest(`/api/rooms/state?roomId=${encodeURIComponent(lanSession.roomId)}`,{method:'GET'});
     lanRemoteInputs=data.inputs||lanRemoteInputs;
-    if(!lanHost&&data.snapshot){const snapshot=data.snapshot;snapshot.level=LEVEL;snapshot.selected=lanRole;state=snapshot;}
     if(lanHost&&data.action){
       if(data.action.type==='reset')reset();
       if(data.action.type==='pause'){state.paused=!state.paused;jump=false;}
@@ -161,7 +246,7 @@ setInterval(async()=>{
     setLanStatus(t('lan.roomStatus',{n:data.players.filter(Boolean).length}));
   }catch(error){setLanStatus(t('lan.disconnected',{error:error.message}));}
   finally{lanPolling=false;}
-},100);
+},50);
 document.getElementById('reset').onclick=reset;
 document.getElementById('pause').onclick=()=>{if(lanSession&&!lanHost){postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'pause'});return;}state.paused=!state.paused;jump=false;};
 const controls=['KeyA','KeyD','KeyW','ArrowLeft','ArrowRight','ArrowUp','Space','Tab','Escape','KeyR','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight'];
@@ -498,11 +583,13 @@ applyLanguage();
 function frame(t){
   const dt=last?Math.min((t-last)/1000,0.1):0;last=t;
   if(resetStart!==null && t-resetStart>=700)reset();
-  accumulator+=dt;
+  accumulator=Math.min(accumulator+dt,0.05);
   if(lanSession&&!lanHost){
-    if(t-lanLastInputPost>50){
+    accumulator=0;
+    if(t-lanLastInputPost>50&&!lanInputInFlight){
       lanLastInputPost=t;
-      postLan(`/api/rooms/input?roomId=${encodeURIComponent(lanSession.roomId)}`,{input:{axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash}});
+      lanInputInFlight=true;
+      postLan(`/api/rooms/input?roomId=${encodeURIComponent(lanSession.roomId)}`,{input:{axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash}}).finally(()=>{lanInputInFlight=false;});
       jump=false;
     }
   }else{
@@ -517,9 +604,10 @@ function frame(t){
           step(state,{axis:input.axis,jump:input.jump,dash:input.dash},1/360);
         }
         state.selected=lanRole;
-        if(t-lanLastSnapshotPost>100){
+        if(t-lanLastSnapshotPost>50&&!lanSnapshotInFlight){
           lanLastSnapshotPost=t;
-          postLan(`/api/rooms/snapshot?roomId=${encodeURIComponent(lanSession.roomId)}`,state);
+          lanSnapshotInFlight=true;
+          postLan(`/api/rooms/snapshot?roomId=${encodeURIComponent(lanSession.roomId)}`,createLanSnapshot()).finally(()=>{lanSnapshotInFlight=false;});
         }
       }else{
         step(state,{axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash},1/120);
@@ -527,6 +615,7 @@ function frame(t){
       for(const event of soundEvents(before,state))audio.play(event);jump=false;accumulator-=1/120;
     }
   }
+  applyLanInterpolation(t);
   render(dt);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

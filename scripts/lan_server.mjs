@@ -54,7 +54,7 @@ export function createLanServer(){
         if(typeof data.levelId!=='string'||!/^[a-z0-9-]+$/.test(data.levelId))return send(res,400,{error:'无效的关卡'});
         for(const room of rooms.values())if(matchesPassword(room,password))return send(res,409,{error:'这个密码已被其他房间使用，请换一个'});
         const id=randomBytes(12).toString('hex'),salt=randomBytes(16),token=newToken();
-        const room={id,levelId:data.levelId,salt,passwordHash:hashPassword(password,salt),members:[null,null,null],inputs:[null,null,null],snapshot:null,action:null,updated:Date.now(),createdAt:Date.now()};
+        const room={id,levelId:data.levelId,salt,passwordHash:hashPassword(password,salt),members:[null,null,null],inputs:[null,null,null],snapshot:null,action:null,clients:new Map(),updated:Date.now(),createdAt:Date.now()};
         room.members[0]={token,lastSeen:Date.now()};
         rooms.set(id,room);
         return send(res,201,{roomId:id,token,role:0,levelId:room.levelId});
@@ -72,6 +72,7 @@ export function createLanServer(){
         const token=newToken();
         room.members[role]={token,lastSeen:Date.now()};
         room.inputs[role]=null;
+        broadcastRoom(room);
         return send(res,200,{roomId:room.id,token,role,levelId:room.levelId});
       }
       if(url.pathname.startsWith('/api/rooms/')){
@@ -82,6 +83,15 @@ export function createLanServer(){
         const role=room.members.findIndex(member=>member&&member.token===token);
         if(role<0)return send(res,401,{error:'房间登录已失效，请重新加入'});
         room.members[role].lastSeen=Date.now();
+        if(req.method==='GET'&&url.pathname==='/api/rooms/events'){
+          if(role===0)return send(res,403,{error:'房主使用状态接口'});
+          res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
+          res.flushHeaders();
+          room.clients.set(res,role);
+          res.write(`data: ${JSON.stringify(roomUpdate(room))}\n\n`);
+          req.on('close',()=>room.clients.delete(res));
+          return;
+        }
         if(req.method==='POST'&&url.pathname==='/api/rooms/input'){
           const data=await readJson(req),input=data.input||{};
           room.inputs[role]={axis:Math.max(-1,Math.min(1,Number(input.axis)||0)),jump:!!input.jump,dash:!!input.dash,at:Date.now()};
@@ -90,6 +100,7 @@ export function createLanServer(){
         if(req.method==='POST'&&url.pathname==='/api/rooms/snapshot'){
           if(role!==0)return send(res,403,{error:'只有房主可以同步游戏状态'});
           room.snapshot=await readJson(req);room.updated=Date.now();
+          broadcastRoom(room);
           return send(res,200,{ok:true});
         }
         if(req.method==='POST'&&url.pathname==='/api/rooms/action'){
@@ -102,7 +113,7 @@ export function createLanServer(){
           const inputs=room.inputs.map(input=>input&&Date.now()-input.at<INPUT_TIMEOUT?input:{axis:0,jump:false,dash:false,at:0});
           const action=role===0?room.action:null;
           if(role===0)room.action=null;
-          return send(res,200,{snapshot:room.snapshot,inputs,players:room.members.map(Boolean),action,updated:room.updated});
+          return send(res,200,{snapshot:null,inputs,players:room.members.map(Boolean),action,updated:room.updated});
         }
       }
       let pathname=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).replace(/^\/+/,'');
@@ -122,6 +133,22 @@ export function createLanServer(){
   },60*60*1000);
   cleanup.unref();
   return server;
+}
+
+function roomUpdate(room){
+  return {snapshot:room.snapshot,players:room.members.map(Boolean),updated:room.updated};
+}
+
+function broadcastRoom(room){
+  if(room.clients.size===0)return;
+  const message=`data: ${JSON.stringify(roomUpdate(room))}\n\n`;
+  for(const [client,role] of room.clients){
+    if(room.members[role])room.members[role].lastSeen=Date.now();
+    if(!client.write(message)){
+      room.clients.delete(client);
+      client.destroy();
+    }
+  }
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

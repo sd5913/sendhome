@@ -5,7 +5,10 @@ import {createLanServer} from './lan_server.mjs';
 test('LAN rooms require the password, assign roles, and restrict host snapshots',async t=>{
   const server=createLanServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  t.after(()=>new Promise(resolve=>{
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
   const address=server.address();
   const base=`http://127.0.0.1:${address.port}`;
   const health=await fetch(`${base}/api/health`);assert.equal(health.status,200);assert.deepEqual(await health.json(),{service:'sendhome-lan',ok:true});
@@ -40,9 +43,21 @@ test('LAN rooms require the password, assign roles, and restrict host snapshots'
   const input=await post(`/api/rooms/input?roomId=${roomId}`,{input:{axis:1}},playerB.body.token);
   assert.equal(input.status,200);
 
+  const eventResponse=await fetch(`${base}/api/rooms/events?roomId=${roomId}`,{headers:{Authorization:`Bearer ${playerB.body.token}`}});
+  assert.equal(eventResponse.status,200);
+  assert.match(eventResponse.headers.get('content-type'),/text\/event-stream/);
+  const reader=eventResponse.body.getReader();
+  const initialEvent=await reader.read();
+  assert.match(new TextDecoder().decode(initialEvent.value),/"snapshot":\{"fish":\[\]\}/);
+  const updatedSnapshot=await post(`/api/rooms/snapshot?roomId=${roomId}`,{fish:[{x:42}]},hostToken);
+  assert.equal(updatedSnapshot.status,200);
+  const pushedEvent=await reader.read();
+  assert.match(new TextDecoder().decode(pushedEvent.value),/"x":42/);
+  await reader.cancel();
+
   const stateResponse=await fetch(`${base}/api/rooms/state?roomId=${roomId}`,{headers:{Authorization:`Bearer ${hostToken}`}});
   const state=await stateResponse.json();
   assert.equal(state.players.filter(Boolean).length,3);
   assert.equal(state.inputs[inputRole].axis,1);
-  assert.deepEqual(state.snapshot,{fish:[]});
+  assert.equal(state.snapshot,null);
 });
