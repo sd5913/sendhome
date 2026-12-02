@@ -92,11 +92,13 @@ export function createState(level) {
   const crateTowers=copy(level.crateTowers).map(t=>({...t,height:t.count*t.crateHeight,angle:0,omega:0,collapsed:false,label:'箱塔'}));
   for(const t of crateTowers)placeTower(t);
   return {level,swings,planks,seesaws,platePlatforms,crateTowers,fish:SPECS.map((s,id)=>({...s,id,...level.spawns[id],spawnX:level.spawns[id].x,spawnY:level.spawns[id].y,vx:0,vy:0,grounded:true,support:'平台',arrived:false})),
-    boxes:copy(level.boxes).map(b=>({...b,spawn:{x:b.x,y:b.y},vy:0,label:'箱子'})),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
+    boxes:copy(level.boxes).map(b=>createBox(b)),plates:copy(level.plates).map(p=>({...p,weight:0,on:false})),keys:keys,doors:copy(level.doors).map(d=>({...d,open:false,broken:false})),
     currents:copy(level.currents).map(c=>({...c,direction:c.direction||-1,minWeight:c.minWeight||4})),
     selected:0,elapsed:0,paused:false,completed:false,completedLevels:0,falls:0,message:level.help};
 }
-const solidBoxes=state=>state.boxes.filter(b=>!b.rubble);
+function createBox(b, velocity={}) {
+  return {...b,spawn:{x:b.x,y:b.y},vx:0,vy:0,label:'箱子',...velocity};
+}
 function solids(state) {return [...state.level.platforms,...state.swings,...state.crateTowers.flatMap(t=>t.collapsed?[]:t.layers),...state.platePlatforms.filter(p=>p.active),...state.doors.filter(d=>!d.open).map(d=>({...d,label:'门'}))];}
 const onSurface = (body, surface) => body.vy>=0 && across(body,surface) && Math.abs(body.y+body.height-surface.y)<0.1;
 function mechanisms(state) {
@@ -104,18 +106,18 @@ function mechanisms(state) {
   for(const p of state.plates) {
     const bases=state.fish.filter(f=>Math.abs(f.y+f.height-p.surfaceY)<0.1 && across(f,p));
     const weighed=new Set(bases.flatMap(f=>passengers(f,parents)));
-    p.weight=[...weighed].reduce((n,f)=>n+f.weight,0)+solidBoxes(state).filter(b=>Math.abs(b.y+b.height-p.surfaceY)<0.1&&across(b,p)).reduce((n,b)=>n+b.weight,0);
+    p.weight=[...weighed].reduce((n,f)=>n+f.weight,0)+state.boxes.filter(b=>Math.abs(b.y+b.height-p.surfaceY)<0.1&&across(b,p)).reduce((n,b)=>n+b.weight,0);
     p.on=p.weight>=p.threshold;
   }
   for(const p of state.platePlatforms) {
     const pressed=state.plates.find(plate=>plate.id===p.plateId)?.on;
     // Don't extend through a body that is already in the platform's path.
-    p.active=!!pressed && (p.active || ![...state.fish,...solidBoxes(state)].some(b=>overlaps(b,p)));
+    p.active=!!pressed && (p.active || ![...state.fish,...state.boxes].some(b=>overlaps(b,p)));
   }
   for(const k of state.keys) if(!k.collected && state.fish.some(f=>overlaps(f,k)))k.collected=true;
   for(const d of state.doors) {
     const unlocked=d.type==='plate'?state.plates.find(p=>p.id===d.plateId)?.on:d.type==='key'?state.keys.find(k=>k.id===d.keyId)?.collected:d.broken;
-    d.open=!!unlocked || (d.open && [...state.fish,...solidBoxes(state)].some(f=>overlaps(f,d)));
+    d.open=!!unlocked || (d.open && [...state.fish,...state.boxes].some(f=>overlaps(f,d)));
   }
 }
 // Contact graph is rebuilt from geometry, so walking off or jumping detaches immediately.
@@ -167,7 +169,7 @@ function advanceSwings(state, parents, active, dt) {
   let activeSeat=null;
   for(const seat of state.swings) {
     const fish=state.fish.filter(f=>!parents.has(f)&&onSurface(f,seat)).flatMap(f=>passengers(f,parents));
-    const boxes=solidBoxes(state).filter(b=>onSurface(b,seat));
+    const boxes=state.boxes.filter(b=>onSurface(b,seat));
     const boxRiders=state.fish.filter(f=>!parents.has(f)&&boxes.some(b=>onSurface(f,b))).flatMap(f=>passengers(f,parents));
     const riders=[...new Set([...fish,...boxRiders,...boxes])];
     if(riders.includes(active))activeSeat=seat;
@@ -181,7 +183,7 @@ function advanceSwings(state, parents, active, dt) {
     const next={...seat,angle};
     placeSwing(next);
     const group=[seat,...riders];
-    const obstacles=[...solids(state),...solidBoxes(state),...state.fish].filter(p=>!group.includes(p));
+    const obstacles=[...solids(state),...state.boxes,...state.fish].filter(p=>!group.includes(p));
     const dx=next.x-seat.x, dy=next.y-seat.y;
     const sx=sweep(group,obstacles,'x',dx,state.level);
     const sy=sweep(group,obstacles,'y',dy,state.level);
@@ -225,7 +227,7 @@ function plankBase(p,body,rigid=false) {
 function updatePlanks(state, parents, dt) {
   const riding=new Map();
   for(const p of state.planks) {
-    const boxes=solidBoxes(state).filter(b=>plankBase(p,b,true));
+    const boxes=state.boxes.filter(b=>plankBase(p,b,true));
     const roots=state.fish.filter(f=>!parents.has(f));
     const groups=boxes.map(b=>[b,...roots.filter(f=>onSurface(f,b)).flatMap(f=>passengers(f,parents))]);
     groups.push(...roots.filter(f=>plankBase(p,f)).map(f=>passengers(f,parents)));
@@ -279,7 +281,7 @@ function updatePlanks(state, parents, dt) {
       if(!before||!after || Math.abs(next.angle)>1.25)continue;
       const projected=(Math.max(p.x,Math.min(p.x+p.width*cos,base.x+base.width/2))-p.x)/cos;
       const dx=next.x+projected*Math.cos(next.angle)-(p.x+projected*cos);
-      const blocks=[...solids(state),...solidBoxes(state),...state.fish].filter(b=>!group.includes(b));
+      const blocks=[...solids(state),...state.boxes,...state.fish].filter(b=>!group.includes(b));
       sweep(group,blocks,'x',dx,state.level);
       const floor=plankSurface(next,base,rigid);
       if(!floor)continue;
@@ -308,7 +310,7 @@ function advanceSeesaws(state, parents, dt) {
       if(!floor)continue;
       const group=passengers(rider,parents);
       const old=plankSurface(previous,rider);
-      sweep(group,[...solids(state),...solidBoxes(state),...state.fish.filter(f=>!group.includes(f))],'y',floor.y-old.y,state.level);
+      sweep(group,[...solids(state),...state.boxes,...state.fish.filter(f=>!group.includes(f))],'y',floor.y-old.y,state.level);
     }
   }
 }
@@ -369,10 +371,17 @@ function advanceTowers(state,parents,dt) {
       const slots=t.rubbleStartX===undefined?null:rubbleSlots(t);
       for(const [i,layer] of t.layers.entries()){
         const arm=(i+0.5)*t.crateHeight;
-        const {x,y,width,height}=layer;
-        state.boxes.push({x,y,width,height,label:'箱子',weight:t.weight,force:t.weight,
-          vx:t.omega*arm,vy:t.omega*arm*Math.sin(t.angle),debris:true,
-          ...(slots?{rubble:{...slots[i],fromX:x,fromY:y,age:0,duration:0.5+i*0.07}}:{})});
+        const {width,height}=layer;
+        // Release actual crates above the footing, not through an occupied slot.
+        // From here on, gravity and the standard crate sweeps do the landing.
+        const x=slots?.[i].x??layer.x;
+        let y=slots?Math.min(top.y,slots[i].y)-height*(i+1):layer.y;
+        const body={x,y,width,height};
+        for(const other of [...solids(state),...state.fish,...state.boxes].sort((a,b)=>b.y-a.y)){
+          if(overlaps(body,other))body.y=other.y-height;
+        }
+        state.boxes.push(createBox({...body,weight:t.weight,force:t.weight,hideLabel:true},
+          {vx:slots?0:t.omega*arm,vy:slots?0:t.omega*arm*Math.sin(t.angle)}));
       }
       continue;
     }
@@ -380,7 +389,7 @@ function advanceTowers(state,parents,dt) {
     const next=t.layers.at(-1);
     for(const rider of riders){
       const group=passengers(rider,parents);
-      const blocks=[...solids(state).filter(p=>p.tower!==t),...solidBoxes(state),...state.fish.filter(f=>!group.includes(f))];
+      const blocks=[...solids(state).filter(p=>p.tower!==t),...state.boxes,...state.fish.filter(f=>!group.includes(f))];
       sweep(group,blocks,'x',next.x-top.x,state.level);
       sweep(group,blocks,'y',next.y-top.y,state.level);
     }
@@ -436,12 +445,12 @@ export function step(state, input, dt) {
   }
   const desiredX=(active.vx+(seat&&!jumping?0:active.swingVX||0))*dt;
   for(const door of state.doors) if(door.type==='break' && !door.broken && input.dash && Math.abs(active.vx)>=(door.breakSpeed||500) && moving.some(f=>overlaps({...f,x:f.x+desiredX},door))) {door.broken=true;door.open=true;}
-  for(const box of solidBoxes(state)) {
-    if(box.settledRubble || active.weight<=box.force || !moving.some(f=>overlaps({...f,x:f.x+desiredX},box)))continue;
+  for(const box of state.boxes) {
+    if(active.weight<=box.force || !moving.some(f=>overlaps({...f,x:f.x+desiredX},box)))continue;
     const riders=state.fish.filter(f=>!moving.includes(f) && Math.abs(f.y+f.height-box.y)<0.1 && across(f,box));
     const group=[box,...new Set(riders.flatMap(f=>passengers(f,parents)))];
     const floor=plankRiders.has(box)&&plankFloors(state,box,true)[0];
-    const blocks=[...solids(state),...solidBoxes(state).filter(b=>b!==box),...state.fish.filter(f=>!group.includes(f)&&!moving.includes(f))];
+    const blocks=[...solids(state),...state.boxes.filter(b=>b!==box),...state.fish.filter(f=>!group.includes(f)&&!moving.includes(f))];
     sweep(group,blocks,'x',desiredX,LEVEL);
     const nextFloor=floor&&plankFloors(state,box,true)[0];
     if(nextFloor)sweep(group,blocks,'y',nextFloor.y-floor.y,LEVEL);
@@ -458,7 +467,7 @@ export function step(state, input, dt) {
     const resistance=targetGroup.reduce((sum,f)=>sum+f.weight,0);
     if(shovePower>resistance) {
       const factor=shovePower/(shovePower+resistance);
-      sweep(targetGroup,[...solids(state),...solidBoxes(state),...state.fish.filter(f=>!targetGroup.includes(f)&&!moving.includes(f))],'x',desiredX*factor,LEVEL);
+      sweep(targetGroup,[...solids(state),...state.boxes,...state.fish.filter(f=>!targetGroup.includes(f)&&!moving.includes(f))],'x',desiredX*factor,LEVEL);
     }
   }
   const baseFloor=!jumping && (plankRiders.has(active)||state.seesaws.some(p=>plankBase(p,active)))
@@ -477,9 +486,9 @@ export function step(state, input, dt) {
       if(Math.abs(push)>Math.abs(p.vx) || Math.sign(push)!==Math.sign(p.vx))p.vx=push;
     }
   }
-  const dx=sweep(moving,[...solids(state),...plankSides,...solidBoxes(state),...state.fish.filter(f=>!moving.includes(f))],'x',desiredX,LEVEL);
+  const dx=sweep(moving,[...solids(state),...plankSides,...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'x',desiredX,LEVEL);
   const newFloor=baseFloor&&plankFloors(state,active)[0];
-  if(newFloor)sweep(moving,[...solids(state),...solidBoxes(state),...state.fish.filter(f=>!moving.includes(f))],'y',newFloor.y-baseFloor.y,LEVEL);
+  if(newFloor)sweep(moving,[...solids(state),...state.boxes,...state.fish.filter(f=>!moving.includes(f))],'y',newFloor.y-baseFloor.y,LEVEL);
   for(const f of moving) f.vx=dx/dt;
   // Jump carries the same momentum: v = jump * ownWeight / totalWeight, so a
   // rider heavier than the carrier leaves almost no lift at all.
@@ -488,7 +497,7 @@ export function step(state, input, dt) {
   const roots=state.fish.filter(f=>!parents.has(f)).sort((a,b)=>b.y+b.height-a.y-a.height);
   for(const root of roots) {
     const group=passengers(root,parents);
-    const obstacles=[...solids(state),...solidBoxes(state),...state.fish.filter(f=>!group.includes(f)).map(f=>({...f,label:f.name}))];
+    const obstacles=[...solids(state),...state.boxes,...state.fish.filter(f=>!group.includes(f)).map(f=>({...f,label:f.name}))];
     if(root!==active && root.swingVX && !group.includes(active)) {
       const drift=sweep(group,obstacles,'x',root.swingVX*dt,LEVEL);
       for(const f of group)f.vx=drift/dt;
@@ -518,35 +527,23 @@ export function step(state, input, dt) {
     }
   }
   for(const box of [...state.boxes].sort((a,b)=>b.y+b.height-a.y-a.height)) {
-    if(box.rubble){
-      const target=box.rubble;
-      target.age=Math.min(target.duration,target.age+dt);
-      const progress=target.age/target.duration;
-      box.x=target.fromX+(target.x-target.fromX)*progress;
-      box.y=target.fromY+(target.y-target.fromY)*progress**2;
-      if(progress===1 && !state.fish.some(f=>overlaps(f,box))){
-        box.rubble=null;box.settledRubble=true;box.vx=box.vy=0;
-      }
-      continue;
-    }
-    if(box.settledRubble)continue;
-    if(box.debris){
-      const moved=sweep([box],[...solids(state),...state.fish,...solidBoxes(state).filter(b=>b!==box)],'x',box.vx*dt,LEVEL);
+    if(box.vx){
+      const moved=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box)],'x',box.vx*dt,LEVEL);
       box.vx=moved/dt*Math.exp(-1.8*dt);
     }
     box.vy=Math.min(950,box.vy+PHYSICS.gravity*dt);
-    const dy=sweep([box],[...solids(state),...state.fish,...solidBoxes(state).filter(b=>b!==box),...plankFloors(state,box,true)],'y',box.vy*dt,LEVEL);
+    const dy=sweep([box],[...solids(state),...state.fish,...state.boxes.filter(b=>b!==box),...plankFloors(state,box,true)],'y',box.vy*dt,LEVEL);
     if(Math.abs(dy-box.vy*dt)>0.00001)box.vy=0;
     if(box.spawn && box.y>LEVEL.height+TILE){
       const spawn={...box,...box.spawn};
-      if(![...solids(state),...state.fish,...solidBoxes(state).filter(b=>b!==box)].some(b=>overlaps(spawn,b)))
+      if(![...solids(state),...state.fish,...state.boxes.filter(b=>b!==box)].some(b=>overlaps(spawn,b)))
         Object.assign(box,box.spawn,{vy:0});
     }
   }
   for(const fish of state.fish) {
     if(fish.y>LEVEL.height+TILE) {
       const spawn={...fish,x:fish.spawnX,y:fish.spawnY};
-      while([...solids(state),...solidBoxes(state),...state.fish.filter(f=>f!==fish)].some(p=>overlaps(spawn,p)) && spawn.y>-fish.height)spawn.y-=TILE;
+      while([...solids(state),...state.boxes,...state.fish.filter(f=>f!==fish)].some(p=>overlaps(spawn,p)) && spawn.y>-fish.height)spawn.y-=TILE;
       Object.assign(fish,{x:spawn.x,y:spawn.y,vx:0,vy:0,swingVX:0,grounded:false,support:'出生点'});
       state.falls++;
     }

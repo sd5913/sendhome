@@ -315,7 +315,7 @@ function render(dt=0){
   for(const seesaw of state.seesaws||[])drawSeesaw(seesaw);
   for(const platform of state.platePlatforms||[])drawPlatePlatform(platform);
   for(const tower of state.crateTowers||[])drawCrateTower(tower);
-  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);if(!b.debris)chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
+  for(const b of state.boxes){ctx.fillStyle='#bd9b71';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#765c3a';ctx.strokeRect(b.x,b.y,b.width,b.height);if(!b.hideLabel)chip(t('chip.box'),b.x,b.y-8,13,'#2d5a6b');}
   for(const d of state.doors){
     if(d.open)continue;
     ctx.fillStyle=MECH[d.type]||MECH.break;

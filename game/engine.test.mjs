@@ -483,10 +483,10 @@ test('an off-center drop rocks a crate tower and heavy impact scatters it',()=>{
  const {s,t}=drop(2,42);
  assert.ok(t.collapsed);
  assert.equal(s.boxes.length,t.count);
- assert.ok(s.boxes.every(b=>b.debris));
- const positions=s.boxes.map(b=>b.x);
+ assert.ok(s.boxes.every(b=>b.label==='箱子' && b.spawn));
+ const positions=s.boxes.map(b=>b.y);
  tick(s,12);
- assert.ok(s.boxes.some((b,i)=>b.x!==positions[i]));
+ assert.ok(s.boxes.some((b,i)=>b.y>positions[i]));
  assert.equal(createState(level).crateTowers[0].collapsed,false);
 });
 
@@ -516,14 +516,28 @@ test('level 9: all three fish can cross both towers without knocking them over',
  assert.equal(s.falls,0);
 });
 
+test('collapsed crates never materialize inside a fish standing on the footing',()=>{
+ const s=createState(read('level-9')),[t]=s.crateTowers,[,,fish]=s.fish;
+ Object.assign(fish,{x:t.rubbleStartX+2*t.width+2,y:t.baseY-fish.height});
+ s.selected=2;t.omega=65;
+ for(let i=0;i<155;i++){
+  tick(s,1);
+  assert.ok(s.boxes.every(box=>!overlaps(box,fish)));
+ }
+ assert.ok(t.collapsed && s.boxes.at(-1).y+s.boxes.at(-1).height<=fish.y+0.01);
+ const start=fish.x;
+ tick(s,18,{axis:-1});
+ assert.ok(fish.x<start);
+});
+
 test('level 9: either or both fallen towers leave a permanent route for all three fish',()=>{
  for(const mask of [1,2,3]){
   const s=createState(read('level-9'));
   for(const [i,t] of s.crateTowers.entries())if(mask&(1<<i))t.omega=65;
   tick(s,180);
   assert.equal(s.boxes.length,mask===3?12:6);
-  assert.ok(s.boxes.every(b=>b.settledRubble));
-  const placements=s.boxes.map(b=>[b.x,b.y]);
+  assert.ok(s.boxes.every(b=>b.vx===0 && b.vy===0 && b.y<646));
+  const crates=[...s.boxes];
   for(const [id,f] of s.fish.entries()){
    s.selected=id;
    const go=(center,input)=>{
@@ -548,7 +562,8 @@ test('level 9: either or both fallen towers leave a permanent route for all thre
   }
   assert.ok(s.completed);
   assert.equal(s.falls,0);
-  assert.deepEqual(s.boxes.map(b=>[b.x,b.y]),placements);
+  assert.deepEqual(s.boxes,crates);
+  assert.ok(crates.every(b=>b.y+b.height<=646));
  }
 });
 
