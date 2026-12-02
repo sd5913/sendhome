@@ -516,6 +516,42 @@ test('level 9: all three fish can cross both towers without knocking them over',
  assert.equal(s.falls,0);
 });
 
+test('level 9: either or both fallen towers leave a permanent route for all three fish',()=>{
+ for(const mask of [1,2,3]){
+  const s=createState(read('level-9'));
+  for(const [i,t] of s.crateTowers.entries())if(mask&(1<<i))t.omega=65;
+  tick(s,180);
+  assert.equal(s.boxes.length,mask===3?12:6);
+  assert.ok(s.boxes.every(b=>b.settledRubble));
+  const placements=s.boxes.map(b=>[b.x,b.y]);
+  for(const [id,f] of s.fish.entries()){
+   s.selected=id;
+   const go=(center,input)=>{
+    for(let i=0;i<220 && f.x+f.width/2<center && !s.completed;i++)tick(s,1,input);
+    assert.ok(f.x+f.width/2>=center||s.completed,`mask ${mask}, fish ${id}: x=${f.x}, y=${f.y}, target=${center}`);
+   };
+   const jump=(center,dash=false)=>{
+    tick(s,1,{axis:1,dash,jump:true});
+    go(center,{axis:1,dash});tick(s,190);
+    assert.ok(f.grounded,`mask ${mask}, fish ${id}: landing near ${center}`);
+   };
+   go(200,{axis:1});
+   for(const [i,t] of s.crateTowers.entries()){
+    if(mask&(1<<i)){
+     jump(t.rubbleStartX+43);
+     jump(t.rubbleStartX+129);
+     jump(t.rubbleStartX+235);
+    }else jump(t.baseX,id!==0);
+   }
+   jump(948,true);
+   assert.ok(f.arrived,`mask ${mask}, fish ${id} reached right shore`);
+  }
+  assert.ok(s.completed);
+  assert.equal(s.falls,0);
+  assert.deepEqual(s.boxes.map(b=>[b.x,b.y]),placements);
+ }
+});
+
 test('deployment packages exactly one engine and app for every level',()=>{
  const dir=mkdtempSync(join(tmpdir(),'sendhome-shared-'));
  const output=join(dir,'site');const result=spawnSync('python3',['scripts/build_site.py',output],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
