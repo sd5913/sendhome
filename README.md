@@ -13,9 +13,11 @@
 ### 试玩
 
 - **在线**：<https://sd5913.github.io/sendhome/>（GitHub Pages）
-- **本地**：在仓库根目录运行 `python3 -m http.server 8000`，打开 <http://localhost:8000/game/?level=level-3>；页面右上角可切换关卡。
-- **通关后**：画面底部会出现「下一关」按钮，直接进入下一关；最后一关会提示重新选择。
+- **本地**：在仓库根目录运行 `python3 -m http.server 8000`，打开 <http://localhost:8000/game/?level=level-3>；从开始界面的「海域地图」选择关卡。
+- **通关后**：显示用时、该模式最佳时间和跌落次数，可前往下一关、重玩或返回海图。首次通关奖励 1 枚贝壳，可解锁衣橱装饰。
 - **语言**：右上角按钮一键切换中文 / English，也可用 `?lang=en` 直接打开英文；切换不会重置关卡。
+
+进度、单人 / 合作最佳时间和衣橱保存在当前浏览器，不跨设备或网址同步；隐私浏览及清理数据可能丢失存档。海图按通关顺序解锁；课堂演示可打开「展示模式」临时选择全部关卡，不会伪造通关记录。换装仅在本机显示，不改变能力。
 
 ### 关卡
 
@@ -87,7 +89,7 @@ node scripts\lan_server.mjs
 ### 测试
 
 ```sh
-node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs game/lan.test.mjs scripts/lan_server.test.mjs
+node --test game/engine.test.mjs game/audio.test.mjs game/progress.test.mjs level-1/engine.test.mjs game/lan.test.mjs scripts/lan_server.test.mjs
 ```
 
 覆盖关卡数据校验、三鱼移动与承载、推箱/压板/钥匙/撞门、负重跳跃、关卡 2 与关卡 3 的完整机关流程、局域网密码房间与角色分配、部署打包等。
@@ -99,6 +101,7 @@ node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs gam
 ### 文档与进度
 
 - [关卡手绘蓝本](design/levels/)：每关的手绘格线图与对应说明。
+- [海底路线界面与结算更新报告](docs/reports/2026-12-03-adventure-ui.md)。
 - [角色设计过程](CHARACTER_DESIGN.md)。
 - [差异化设计方案：水流中的合作（2026-11-26，方案阶段）](docs/design/2026-11-26-current-cooperation-proposal.md)。
 - 开发报告：[进度与验证](docs/reports/2026-11-26-progress.md)、[音效](docs/reports/2026-11-26-audio.md)、[仓库位置说明](docs/reports/repository-location-explanation.md)。
@@ -161,6 +164,7 @@ One shared engine and one shared UI; levels are pure JSON data.
 | --- | --- |
 | `game/engine.mjs` | The only physics/gameplay engine: movement, collisions, pushing, carrying, weight, crates, plates, keys, doors, completion |
 | `game/app.mjs`, `game/index.html`, `game/style.css` | Shared input, rendering, camera, audio toggle, pause and UI |
+| `game/shell.mjs`, `game/progress.mjs` | Shared adventure menus, route map, results, local records and cosmetic wardrobe |
 | `game/audio.mjs` | Procedural sound effects |
 | `level-1/`, `game-whitebox/` | Legacy URLs that redirect to the shared runtime |
 | `levels/` | Data-only level JSON; `index.json` lists the catalog |
@@ -173,7 +177,7 @@ A new ordinary level is just a new `levels/<id>.json` plus an entry in `levels/i
 ### Tests
 
 ```sh
-node --test game/engine.test.mjs game/audio.test.mjs level-1/engine.test.mjs game/lan.test.mjs scripts/lan_server.test.mjs
+node --test game/engine.test.mjs game/audio.test.mjs game/progress.test.mjs level-1/engine.test.mjs game/lan.test.mjs scripts/lan_server.test.mjs
 ```
 
 Covers level validation, fish movement and carrying, crate/plate/key/break-door mechanics, loaded jumps, the full level 2 and level 3 puzzle flows, LAN password rooms and role assignment, and the deployment package.
@@ -187,3 +191,7 @@ The project uses plain ES modules and Canvas 2D with no front-end dependencies; 
 ### 分关背景更新（2026-12-02）
 
 第 4、6 关共用水流背景，第 5 关水母海域，第 7 关海底火山，第 8 关沉船沙地，第 9 关冰洞。通过关卡 JSON 的 `background` 字段配置，所有场景仍使用同一套渲染代码。[背景修改报告](docs/reports/2026-12-02-level-backgrounds.md)。
+
+### Ocean adventure interface (2026-12-03)
+
+Start from the title screen, then follow nine shell markers on the ocean map. Levels unlock in order; Showcase mode temporarily makes all levels selectable for review without inventing completion records. Results show elapsed time, mode-specific best and falls. First clears award shells for cosmetic accessories, displayed locally only. Records and wardrobe use browser local storage and do not sync across devices or origins. [Change and verification report](docs/reports/2026-12-03-adventure-ui.md).

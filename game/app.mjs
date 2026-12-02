@@ -1,3 +1,4 @@
+import {createShell} from './shell.mjs?v=shared-1';
 import {requestLan} from './lan.mjs?v=shared-1';
 import {GameAudio,audioSnapshot,soundEvents} from './audio.mjs?v=shared-1';
 import { TILE, SPECS, createState, step, fishAt } from './engine.mjs?v=shared-1';
@@ -78,6 +79,7 @@ async function start() {
   picker.onchange=()=>{location.search='?level='+encodeURIComponent(picker.value);};
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 canvas.width=Math.min(1152,LEVEL.width);canvas.height=Math.min(792,LEVEL.height);
+let shell=null;
 let state=createState(LEVEL), last=0, accumulator=0, jump=false, resetStart=null;
 // ?select=2 opens the level with fish C already active; ?cam=450 pans the view;
 // both only exist to make screenshots of a level easy during reviews.
@@ -102,7 +104,7 @@ let lanVisualStart=0;
 let cameraX=0, cameraY=0, cameraReady=false;
 const keys=new Set(), touch={left:false,right:false,dash:false};
 function select(i){if(lanSession&&i!==lanRole)return;if(state.selected!==i)audio.play('switch');state.selected=i;jump=false;}
-function reset(){if(lanSession&&!lanHost){resetStart=null;postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'reset'});return;}state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;cameraReady=false;}
+function reset(){shell?.reset();if(lanSession&&!lanHost){resetStart=null;postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'reset'});return;}state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;cameraReady=false;}
 
 const lanPanel=document.getElementById('lan-panel');
 const lanToggle=document.getElementById('lan-toggle');
@@ -247,6 +249,7 @@ const controls=['KeyA','KeyD','KeyW','ArrowLeft','ArrowRight','ArrowUp','Space',
 window.addEventListener('keydown',e=>{
   if(!controls.includes(e.code))return;
   // Keep native activation and focus navigation when an HTML button has focus.
+  if(shell&&shell.screen!=='game'){if(e.code==='Escape'&&shell.screen==='pause'){document.getElementById('pause').click();}return;}
   if(e.target.closest?.('button') && ['Space','Tab'].includes(e.code))return;
   e.preventDefault();const fresh=!keys.has(e.code);keys.add(e.code);
   if(!fresh)return;
@@ -524,6 +527,14 @@ function render(dt=0){
     }else{
       ctx.fillStyle=f.color;ctx.fillRect(f.x,f.y,f.width,f.height);ctx.strokeStyle='#6c8070';ctx.lineWidth=1.5;ctx.strokeRect(f.x,f.y,f.width,f.height);
     }
+    const cosmetic=shell?.cosmetics[f.id]||'none';
+    if(cosmetic!=='none'){
+      ctx.save();
+      if(cosmetic==='bubble'){ctx.strokeStyle='#c5ffffa0';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,drawn.top+drawn.height*.45,drawn.width*.7,drawn.height*.68,0,0,Math.PI*2);ctx.stroke();}
+      if(cosmetic==='sailor'){const w=Math.max(16,drawn.width*.5);ctx.fillStyle='#fff7df';ctx.beginPath();ctx.ellipse(cx,drawn.top+2,w/2,5,0,Math.PI,0);ctx.fill();ctx.fillStyle='#1b5970';ctx.fillRect(cx-w/2,drawn.top+1,w,4);}
+      if(cosmetic==='coral'){text('✿',cx,drawn.top+7,Math.max(16,drawn.width*.45),'#ffb1ad','center');}
+      ctx.restore();
+    }
     f.drawn=drawn;
     if(f.id===state.selected){ctx.strokeStyle='#ffd75e';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(drawn.left-4,drawn.top-4,drawn.width+8,drawn.height+8,7);ctx.stroke();text('▼',cx,drawn.top-10,14,'#8a6100','center');}
     if(f.arrived)text('✓',cx,drawn.top-14,15,'#2f6b4d','center');
@@ -531,18 +542,10 @@ function render(dt=0){
   // Step buttons stay visible in the foreground, even under a fish's sprite.
   for(const p of state.plates)if(stepButtons.has(p.id))drawPlate(p,true);
   ctx.restore();
-  if(state.paused||state.completed){
-    ctx.fillStyle='#183c43cc';ctx.fillRect(0,0,canvas.width,canvas.height);
-    const panelWidth=Math.min(560,canvas.width-80),panelHeight=170,px=canvas.width/2,py=canvas.height/2;
-    ctx.fillStyle='#fdfbf3';ctx.strokeStyle='#d9c9a3';ctx.lineWidth=3;
-    ctx.beginPath();ctx.roundRect(px-panelWidth/2,py-panelHeight/2,panelWidth,panelHeight,18);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#4f9e74';ctx.beginPath();ctx.roundRect(px-panelWidth/2,py-panelHeight/2,panelWidth,34,[18,18,0,0]);ctx.fill();
-    text(state.completed?t('game.complete'):t('game.paused'),px,py-22,30,'#233c42','center');
-    text(state.completed?t('game.completeSub',{time:state.elapsed.toFixed(1)}):t('game.pausedSub'),px,py+26,17,'#4f6158','center');
-  }
-  if(doneBox.hidden===state.completed){doneBox.hidden=!state.completed;if(state.completed&&!nextButton.hidden)nextButton.focus({preventScroll:true});}
+  shell?.sync();
   const message=document.getElementById('message');const shown=translateMessage(state.message,LEVEL);if(message.textContent!==shown)message.textContent=shown;
   document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
+  const clock=document.getElementById('shell-clock');if(clock)clock.textContent=String(Math.floor(state.elapsed/60)).padStart(2,'0')+':'+String(Math.floor(state.elapsed)%60).padStart(2,'0');
 }
 function applyLanguage(){
   applyStatic(document);
@@ -560,6 +563,7 @@ function applyLanguage(){
     button.textContent=langLabel;button.setAttribute('aria-pressed',String(getLang()==='en'));
   }
   rebuildPicker();updateNextText();updateSound();syncFullscreen();
+  if(shell&&shell.screen!=='game')shell.show(shell.screen,{focus:false});
   document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
 }
 const toggleLanguage=()=>{setLang(getLang()==='en'?'zh':'en');applyLanguage();};
@@ -569,6 +573,14 @@ applyLanguage();
 function frame(t){
   const dt=last?Math.min((t-last)/1000,0.1):0;last=t;
   if(resetStart!==null && t-resetStart>=700)reset();
+  if(shell.screen!=='game'){
+    accumulator=0;
+    if(lanSession&&lanHost&&t-lanLastSnapshotPost>100&&!lanSnapshotInFlight){
+      lanLastSnapshotPost=t;lanSnapshotInFlight=true;
+      postLan(`/api/rooms/snapshot?roomId=${encodeURIComponent(lanSession.roomId)}`,createLanSnapshot()).finally(()=>{lanSnapshotInFlight=false;});
+    }
+    applyLanInterpolation(t);render(dt);requestAnimationFrame(frame);return;
+  }
   accumulator=Math.min(accumulator+dt,0.05);
   if(lanSession&&!lanHost){
     accumulator=0;
@@ -604,6 +616,11 @@ function frame(t){
   applyLanInterpolation(t);
   render(dt);requestAnimationFrame(frame);
 }
+shell=createShell({catalog,current:LEVEL,getLang,getState:()=>state,isCoop:()=>!!lanSession,reset,
+  resume:()=>document.getElementById('pause').click(),
+  onScreen:(next,previous)=>{if(next==='game')return;keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;if(previous==='game'&&next!=='result'&&!state.paused){if(lanSession&&!lanHost)postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'pause'});else state.paused=true;}},
+  go:level=>{location.search='?level='+encodeURIComponent(level)+'&play=1&lang='+getLang();},audio,toggleLanguage});
+document.getElementById('ocean-map').onclick=()=>{keys.clear();touch.left=touch.right=touch.dash=false;shell.show('map');};
 requestAnimationFrame(frame);
 
 }
