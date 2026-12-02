@@ -69,6 +69,20 @@ async function start() {
     console.warn(error.message);
     if(background!==defaultBackground)try{art.background=await loadImage(defaultBackground);}catch(fallback){console.warn(fallback.message);}
   }
+  let terrainArt=null, terrainLayer=null;
+  if(new URLSearchParams(location.search).get('terrain')!=='classic'){
+    const theme=['reef','sand','coral','deep','ice'].includes(LEVEL.terrainTheme)?LEVEL.terrainTheme:'reef';
+    const files={body:theme+'-body',top:theme+'-top',stone:theme+'-stone',wood:'wood-board',
+      wave:'current-wave',coral:'coral-decal',star:'star-decal'};
+    try{
+      terrainArt=Object.fromEntries(await Promise.all(Object.entries(files).map(
+        async ([key,file])=>[key,await loadImage('art/terrain-v1/'+file+'.png')]
+      )));
+      terrainLayer=bakeTerrain(LEVEL.platforms,LEVEL.width,LEVEL.height,terrainArt);
+    }catch(error){
+      console.warn(error.message,'— using classic terrain');
+    }
+  }
   document.title=levelText(LEVEL,'title')+' · 送小鱼回家';
   document.getElementById('title').textContent=levelText(LEVEL,'title');
 
@@ -297,6 +311,138 @@ function chip(s,x,y,size=13,color='#23414d',align='left'){
   ctx.beginPath();ctx.roundRect(clamped,y-size-3,w+pad*2,size+10,7);ctx.fill();ctx.stroke();
   text(s,clamped+pad,y,size,color,'left');
 }
+// Build exposed edges from the union of the collision rectangles. This joins
+// touching stages even when their dimensions are not multiples of TILE.
+function terrainEdges(platforms){
+  const axis=key=>[...new Set(platforms.flatMap(p=>key==='x'?[p.x,p.x+p.width]:[p.y,p.y+p.height]))].sort((a,b)=>a-b);
+  const xs=axis('x'),ys=axis('y');
+  const filled=ys.slice(0,-1).map(y=>xs.slice(0,-1).map(x=>platforms.some(
+    p=>x>=p.x&&x<p.x+p.width&&y>=p.y&&y<p.y+p.height
+  )));
+  const edges=[];
+  function trace(coords, fixed, exposed, side){
+    let start=null;
+    for(let i=0;i<coords.length;i++){
+      if(i<coords.length-1&&exposed(i)){if(start===null)start=coords[i];}
+      else if(start!==null){edges.push({side,fixed,start,end:coords[i]});start=null;}
+    }
+  }
+  for(let i=0;i<ys.length;i++){
+    trace(xs,ys[i],j=>filled[i]?.[j]&&!filled[i-1]?.[j],'top');
+    trace(xs,ys[i],j=>filled[i-1]?.[j]&&!filled[i]?.[j],'bottom');
+  }
+  for(let j=0;j<xs.length;j++){
+    trace(ys,xs[j],i=>filled[i][j]&&!filled[i][j-1],'left');
+    trace(ys,xs[j],i=>filled[i][j-1]&&!filled[i][j],'right');
+  }
+  return edges;
+}
+
+function bakeTerrain(platforms,width,height,sprites){
+  const layer=document.createElement('canvas');
+  layer.width=width;layer.height=height;
+  const paint=layer.getContext('2d');
+  const {body,top,stone,coral,star}=sprites;
+  const worldScale=4*TILE/body.width;
+  const pattern=(image,repeat)=>{
+    const result=paint.createPattern(image,repeat);
+    result.setTransform(new DOMMatrix().scale(worldScale));
+    return result;
+  };
+  const faces=[],stones=[];
+  for(const p of platforms){
+    const isolated=!platforms.some(other=>other!==p&&
+      other.x<=p.x+p.width&&other.x+other.width>=p.x&&
+      other.y<=p.y+p.height&&other.y+other.height>=p.y);
+    (isolated&&p.width<=2*TILE&&p.height<=TILE?stones:faces).push(p);
+  }
+  const silhouette=new Path2D();
+  for(const p of faces)silhouette.rect(p.x,p.y,p.width,p.height);
+  paint.save();paint.clip(silhouette);
+  paint.fillStyle=pattern(body,'repeat');paint.fillRect(0,0,width,height);
+  const edges=terrainEdges(faces);
+  const cap=pattern(top,'repeat-x');
+  for(const {side,fixed,start,end} of edges){
+    if(side==='top')continue;
+    const horizontal=side==='bottom';
+    paint.fillStyle='#132c45a8';
+    if(horizontal)paint.fillRect(start,fixed-2,end-start,2);
+    else paint.fillRect(fixed-(side==='right'?2:0),start,2,end-start);
+  }
+  for(const {side,fixed,start,end} of edges){
+    if(side!=='top')continue;
+    paint.save();
+    paint.translate(0,fixed);
+    paint.fillStyle=cap;
+    // Limit the cap to the face immediately below, even for thin platforms.
+    paint.fillRect(start,0,end-start,top.height*worldScale);
+    paint.restore();
+  }
+  // A few small details sit on the rock face, well below the landing edge.
+  let detail=0;
+  for(const p of faces){
+    if(p.width<5*TILE||p.height<2*TILE)continue;
+    const image=detail++%2===0?coral:star;
+    const size=TILE*.72;
+    paint.globalAlpha=.82;
+    paint.drawImage(image,p.x+p.width*.77,p.y+TILE*.8,size,size);
+  }
+  paint.restore();
+  for(const p of stones)paint.drawImage(stone,p.x,p.y,p.width,p.height);
+  return layer;
+}
+
+function drawTimber(x,y,width,height){
+  if(!terrainArt?.wood)return false;
+  const boards=Math.max(1,Math.round(width/(TILE*.68)));
+  ctx.fillStyle='#775344';
+  ctx.fillRect(x,y,width,height);
+  for(let i=0;i<boards;i++){
+    const left=x+i*width/boards,right=x+(i+1)*width/boards;
+    ctx.drawImage(terrainArt.wood,left,y,right-left+.1,height);
+  }
+  return true;
+}
+
+function drawCurrent(c){
+  const {x,y,width,height}=c;
+  const direction=c.direction<0?-1:1;
+  if(!terrainArt?.wave){
+    ctx.save();
+    ctx.fillStyle='#9fe7ff2e';ctx.fillRect(x,y,width,height);
+    ctx.strokeStyle='#eafcffb8';ctx.lineWidth=3;ctx.setLineDash([18,16]);
+    ctx.lineDashOffset=(state.elapsed*90*direction)%34;
+    for(let py=y+26;py<y+height;py+=30){
+      ctx.beginPath();ctx.moveTo(x+10,py);ctx.lineTo(x+width-10,py);ctx.stroke();
+    }
+    ctx.restore();
+    chip(t('current.chip',{dir:direction<0?'←':'→',min:c.minWeight}),x+10,y+18,13,'#1d5f78');
+    return;
+  }
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();
+  const water=ctx.createLinearGradient(0,y,0,y+height);
+  water.addColorStop(0,'#91e7e22b');water.addColorStop(.55,'#5ec7d665');water.addColorStop(1,'#44acc355');
+  ctx.fillStyle=water;ctx.fillRect(x,y,width,height);
+  const spacing=2*TILE;
+  const shift=(state.elapsed*48*direction)%spacing;
+  for(let row=0,py=y+TILE*.32;py<y+height;row++,py+=TILE*.85){
+    for(let px=x-spacing*2+shift+(row%2)*TILE;px<x+width;px+=spacing){
+      ctx.drawImage(terrainArt.wave,px,py,spacing,TILE*.63);
+    }
+  }
+  ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#f0ffeedc';
+  for(let px=x+TILE;px<x+width-TILE*.5;px+=TILE*2.3){
+    const py=y+height*.58;
+    ctx.beginPath();
+    ctx.moveTo(px-direction*8,py);ctx.lineTo(px+direction*8,py);
+    ctx.lineTo(px+direction*3,py-5);ctx.moveTo(px+direction*8,py);ctx.lineTo(px+direction*3,py+5);
+    ctx.stroke();
+  }
+  ctx.restore();
+  chip(t('current.chip',{dir:direction<0?'←':'→',min:c.minWeight}),x+10,y+18,13,'#1d5f78');
+}
+
 function drawSwing(s){
   const {pivotX,pivotY,x,y,width,height}=s;
   const center=x+width/2, ropeGap=width*0.4;
@@ -324,17 +470,19 @@ function drawSwing(s){
     ctx.fillStyle='#425f64';ctx.beginPath();ctx.arc(anchor,pivotY,2.5,0,Math.PI*2);ctx.fill();
   }
 
-  const wood=ctx.createLinearGradient(0,y,0,y+height);
-  wood.addColorStop(0,'#daa778');wood.addColorStop(1,'#805239');
-  ctx.fillStyle=wood;ctx.strokeStyle='#4d3937';ctx.lineWidth=2;
-  ctx.beginPath();ctx.roundRect(x,y,width,height,4);ctx.fill();ctx.stroke();
-  // Thin wood grain and a sea-green underside make the landing edge easy to read.
-  ctx.lineWidth=1;
-  ctx.strokeStyle='#6a432f';ctx.beginPath();
-  ctx.moveTo(x+width*0.17,y+height*0.43);ctx.lineTo(x+width*0.49,y+height*0.51);ctx.lineTo(x+width*0.78,y+height*0.40);
-  ctx.moveTo(x+width*0.27,y+height*0.67);ctx.lineTo(x+width*0.68,y+height*0.72);ctx.stroke();
-  ctx.strokeStyle='#63a698';ctx.lineWidth=1.5;ctx.beginPath();
-  ctx.moveTo(x+5,y+height*0.86);ctx.lineTo(x+width-5,y+height*0.86);ctx.stroke();
+  if(!drawTimber(x,y,width,height)){
+    const wood=ctx.createLinearGradient(0,y,0,y+height);
+    wood.addColorStop(0,'#daa778');wood.addColorStop(1,'#805239');
+    ctx.fillStyle=wood;ctx.strokeStyle='#4d3937';ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(x,y,width,height,4);ctx.fill();ctx.stroke();
+    // Thin wood grain and a sea-green underside make the landing edge easy to read.
+    ctx.lineWidth=1;
+    ctx.strokeStyle='#6a432f';ctx.beginPath();
+    ctx.moveTo(x+width*0.17,y+height*0.43);ctx.lineTo(x+width*0.49,y+height*0.51);ctx.lineTo(x+width*0.78,y+height*0.40);
+    ctx.moveTo(x+width*0.27,y+height*0.67);ctx.lineTo(x+width*0.68,y+height*0.72);ctx.stroke();
+    ctx.strokeStyle='#63a698';ctx.lineWidth=1.5;ctx.beginPath();
+    ctx.moveTo(x+5,y+height*0.86);ctx.lineTo(x+width-5,y+height*0.86);ctx.stroke();
+  }
   for(const side of [-1,1]){
     const tie=center+side*ropeGap;
     ctx.fillStyle='#315c61';ctx.fillRect(tie-3,y+1,6,Math.max(0,height-2));
@@ -342,9 +490,25 @@ function drawSwing(s){
   }
   ctx.restore();
 }
-function drawPlank({x,y,width,height,angle}){
+function drawPlank({x,y,width,height,angle},bridge=false){
   // The engine supplies the world position of the top-left corner of the board.
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  if(drawTimber(0,0,width,height)){
+    if(bridge){
+      // Keep rope lashings below the walking surface of the rotating board.
+      const lashings=Math.max(2,Math.round(width/(TILE*2.4)));
+      ctx.lineWidth=2;ctx.strokeStyle='#714f40';ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(2,height*.76);ctx.lineTo(width-2,height*.76);ctx.stroke();
+      ctx.strokeStyle='#ebcc91';
+      ctx.beginPath();
+      for(let i=0;i<=lashings;i++){
+        const knot=3+(width-6)*i/lashings;
+        ctx.moveTo(knot-1.4,height*.18);ctx.lineTo(knot+1.4,height*.87);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();return;
+  }
   const wood=ctx.createLinearGradient(0,0,0,height);
   wood.addColorStop(0,'#d8aa78');wood.addColorStop(1,'#765037');
   ctx.fillStyle=wood;ctx.fillRect(0,0,width,height);
@@ -451,24 +615,17 @@ function render(dt=0){
     ctx.drawImage(img,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
   }
   ctx.save();ctx.translate(-cameraX,-cameraY);
-  for(const c of state.currents||[]){
-    ctx.save();
-    ctx.fillStyle='#9fe7ff2e';ctx.fillRect(c.x,c.y,c.width,c.height);
-    ctx.strokeStyle='#eafcffb8';ctx.lineWidth=3;ctx.setLineDash([18,16]);
-    ctx.lineDashOffset=(state.elapsed*90*(c.direction||-1))%34;
-    for(let y=c.y+26;y<c.y+c.height;y+=30){ctx.beginPath();ctx.moveTo(c.x+10,y);ctx.lineTo(c.x+c.width-10,y);ctx.stroke();}
-    ctx.restore();
-    chip(t('current.chip',{dir:c.direction<0?'←':'→',min:c.minWeight}),c.x+10,c.y+18,13,'#1d5f78');
-  }
-  for(const label of LEVEL.labels||[])chip(labelText(label),label.x,label.y,16,'#23414d');
-  for(const p of LEVEL.platforms){
+  if(terrainLayer)ctx.drawImage(terrainLayer,0,0);
+  else for(const p of LEVEL.platforms){
     ctx.fillStyle='#4d6f9f';
     if(p.height>60){const rock=ctx.createLinearGradient(0,p.y,0,p.y+p.height);rock.addColorStop(0,'#4d6f9f');rock.addColorStop(1,'#2b4468');ctx.fillStyle=rock;}
     ctx.beginPath();ctx.roundRect(p.x,p.y,p.width,p.height,6);ctx.fill();
     ctx.fillStyle='#7cc04a';ctx.beginPath();ctx.roundRect(p.x,p.y,p.width,Math.min(9,p.height),5);ctx.fill();
     ctx.strokeStyle='#2f4a6f';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(p.x,p.y,p.width,p.height,6);ctx.stroke();
   }
-  for(const plank of state.planks||[])drawPlank(plank);
+  for(const c of state.currents||[])drawCurrent(c);
+  for(const label of LEVEL.labels||[])chip(labelText(label),label.x,label.y,16,'#23414d');
+  for(const plank of state.planks||[])drawPlank(plank,true);
   for(const seesaw of state.seesaws||[])drawSeesaw(seesaw);
   for(const platform of state.platePlatforms||[])drawPlatePlatform(platform);
   for(const tower of state.crateTowers||[])drawCrateTower(tower);

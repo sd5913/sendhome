@@ -195,3 +195,14 @@ The project uses plain ES modules and Canvas 2D with no front-end dependencies; 
 ### Ocean adventure interface (2026-12-03)
 
 Start from the title screen, then follow nine shell markers on the ocean map. Levels unlock in order; Showcase mode temporarily makes all levels selectable for review without inventing completion records. Results show elapsed time, mode-specific best and falls. First clears award shells for cosmetic accessories, displayed locally only. Records and wardrobe use browser local storage and do not sync across devices or origins. [Change and verification report](docs/reports/2026-12-03-adventure-ui.md). The English title screen uses an AI-assisted gouache-style illustration based on the team’s visual reference, with interactive wooden sign buttons. The English level selector uses a matching AI-assisted parchment illustration, numbered shell buttons and a dashed route.
+
+### Underwater terrain art
+
+[Play Level 1](https://sd5913.github.io/sendhome/game/?level=level-1&play=1&lang=en).
+Add `&terrain=classic` to compare the previous terrain, timber and current art for that level.
+
+- `game/app.mjs` paints shared terrain inside the existing level rectangles, stitching their exposed edges and caching the static scenery. The plank transform and current direction come from the same game state as before.
+- Levels 1–3 use the default reef theme. The visual `terrainTheme` field selects deep rock in 4, 6 and 7, coral rock in 5, sand in 8, and ice in 9.
+- `game/art/terrain-v1/` contains the five repeatable rock surfaces, transparent caps and stepping stones, plus a timber board, translucent wave, coral and starfish. The PNGs are ready for the browser and are baked by `python3 scripts/build_terrain_art.py` with Pillow.
+- The art is exported at three pixels per world unit. One tile is 36 world units (108 PNG pixels), as defined by the engine. Body textures repeat every 4×2 tiles. Caps repeat every 4 tiles horizontally and are placed along exposed top edges.
+- `reef-modules.png` is a transparent atlas for reuse. In tile coordinates, the top row contains long (0,0), medium (9,0) and short (14,0). The second row contains tall (0,2), inner corner (3,2), outer corner (6,2), ascending slope (9,2) and descending slope (12,2). Left, right, top and bottom trims are at (9,4), (11,4), (13,4) and (15,4). Slope sprites are art samples for future layouts.
