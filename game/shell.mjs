@@ -1,5 +1,12 @@
 import {readProgress,writeProgress,completeLevel,equip,unlocked,formatTime} from './progress.mjs?v=shared-1';
-const points=[[12,72],[23,49],[35,68],[45,39],[56,58],[66,28],[76,49],[85,24],[92,44]];
+const mapPoints=[[13,64],[21,41],[30,60],[40,34],[50,61],[60,37],[72,55],[81,28],[90,52]];
+const narrowMapPoints=[[22,28],[50,26],[78,28],[78,48],[50,47],[22,48],[22,68],[50,69],[78,68]];
+const routePath=points=>points.map(([x,y],i)=>{
+ if(i===0)return `M ${x} ${y}`;
+ const [lastX,lastY]=points[i-1];
+ const middleX=(lastX+x)/2;
+ return `C ${middleX} ${lastY}, ${middleX} ${y}, ${x} ${y}`;
+}).join(' ');
 const names={none:['原本的我','Original'],sailor:['水手帽','Sailor cap'],coral:['珊瑚花','Coral bloom'],bubble:['气泡光环','Bubble halo']};
 export function createShell({catalog,current,getLang,getState,isCoop,reset,go,audio,toggleLanguage,onScreen=()=>{},resume=()=>{getState().paused=false;}}){
  let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem:()=>{throw Error('storage unavailable');}};}
@@ -36,8 +43,34 @@ export function createShell({catalog,current,getLang,getState,isCoop,reset,go,au
    </div>`;
   }
   else if(next==='map'){
-   const path=points.map(([x,y],i)=>`${i?'L':'M'} ${x} ${y}`).join(' ');
-   html=`${back()}${coins}<div class="map-heading"><p class="shell-kicker">THE WAY HOME</p><h2>${tr('沿着洋流，去冒险','Follow the current')}</h2><p>${tr('浅海 · 暗流 · 沉船 · 冰洞','Reef · Currents · Wreck · Ice cavern')}</p></div><div class="ocean-route"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>${campaign.map((e,i)=>{const [x,y]=points[i]||[50,50],open=demo||unlocked(save,campaign,i),record=save.records.solo[e.id];return `<button type="button" class="route-node ${save.rewards.includes(e.id)?'cleared':''}" data-level="${escape(e.id)}" style="--x:${x}%;--y:${y}%" ${open?'':'disabled'} aria-label="${title(e)}${open?'':tr('，未解锁',', locked')}"><span class="node-shell">${open?i+1:'⌑'}</span><span class="node-name">${title(e).split('·').pop()}</span><span class="node-time">${record?formatTime(record.best):save.rewards.includes(e.id)?tr('合作已完成','Co-op cleared'):open?tr('启程','Explore'):tr('待探索','Uncharted')}</span></button>`;}).join('')}<span class="map-region region-one">SUNLIT REEF</span><span class="map-region region-two">THE BLUE PASSAGE</span><span class="map-region region-three">HOMEWARD</span></div><div class="map-bottom">${button('demo',demo?tr('展示模式：开（全部可选）','Showcase: on (all levels)'):tr('展示模式：关','Showcase: off'))}<span>${save.rewards.length} / ${campaign.length} ${tr('海域已探索','waters explored')}</span></div>`;
+   const nodes=campaign.map((level,i)=>{
+    const [x,y]=mapPoints[i];
+    const [narrowX,narrowY]=narrowMapPoints[i];
+    const cleared=save.rewards.includes(level.id);
+    const open=demo||unlocked(save,campaign,i);
+    const best=save.records.solo[level.id]?.best;
+    const status=best!=null?formatTime(best):cleared?'Cleared':open?'Ready':'Locked';
+    const name=escape(level.title_en||level.title);
+    return `<button type="button" class="route-node ${cleared?'cleared':''}" data-level="${escape(level.id)}"
+      style="--x:${x}%;--y:${y}%;--nx:${narrowX}%;--ny:${narrowY}%"
+      ${open?'':'disabled'} aria-label="${name}, ${status}" title="${name}">
+      <span class="node-shell" aria-hidden="true">${i+1}</span>
+      <span class="node-time" aria-hidden="true">${cleared?'★ ':''}${status}</span>
+    </button>`;
+   }).join('');
+   html=`<div class="chart-scene" lang="en">
+    ${button('home','← Back','shell-back chart-back')}
+    <h2 class="sr-only">Select Level</h2>
+    <span class="chart-progress" aria-label="${save.rewards.length} of ${campaign.length} levels cleared">✦ ${save.rewards.length}/${campaign.length}</span>
+    <div class="ocean-route">
+     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path class="chart-wide-path" d="${routePath(mapPoints)}"/>
+      <path class="chart-narrow-path" d="${routePath(narrowMapPoints)}"/>
+     </svg>
+     ${nodes}
+    </div>
+    <div class="map-bottom"><button type="button" data-action="demo" class="chart-demo" aria-pressed="${demo}">Showcase Mode</button></div>
+   </div>`;
   }else if(next==='pause')html=`<div class="shell-dialog"><p class="shell-kicker">TAKE A BREATH</p><h2>${tr('歇一会，再出发','Take a breath')}</h2><p>${tr('暂停期间不计时','The clock is paused')}</p>${button('resume',tr('继续游玩 →','Resume →'),'primary')}${button('retry',tr('重新开始','Try again'))}${button('map',tr('返回海图','Ocean map'))}${button('settings',tr('设置与操作','Settings & controls'))}</div>`;
   else if(next==='result'){
    const s=getState(),preview=new URLSearchParams(location.search).get('done')==='1';
@@ -45,7 +78,7 @@ export function createShell({catalog,current,getLang,getState,isCoop,reset,go,au
   }else if(next==='wardrobe')html=`${back()}${coins}<div class="wardrobe-scene"><p class="shell-kicker">LITTLE TREASURES</p><h2>${tr('贝壳衣橱','Shell wardrobe')}</h2><p>${tr('首次通过每关获得 1 枚贝壳。装饰只改变外观，仅在本机显示。','Earn one shell per first clear. Cosmetics never change abilities and display locally.')}</p><div class="wardrobe-tabs">${['A','B','C'].map((id,i)=>button('fish-'+i,`${tr('鱼','Fish')} ${id}`,fish===i?'selected':'')).join('')}</div><div class="wardrobe-preview"><div class="shell-fish fish-${'ABC'[fish]}"></div><span class="preview-accessory accessory-${save.equipped[fish]}"></span></div><div class="wardrobe-items">${Object.entries(names).map(([id,label])=>{const owned=save.owned.includes(id),cost=id==='none'?0:id==='sailor'?1:2;return `<button type="button" data-equip="${id}" ${!owned&&save.shells<cost?'disabled':''} class="${save.equipped[fish]===id?'selected':''}"><span class="item-icon icon-${id}">${{none:'○',sailor:'⚓',coral:'✿',bubble:'◌'}[id]}</span>${label[getLang()==='en'?1:0]}<small>${save.equipped[fish]===id?tr('已装备','Equipped'):owned?tr('已拥有 · 装备','Owned · Equip'):`${cost} ◌`}</small></button>`;}).join('')}</div></div>`;
   else if(next==='settings')html=`<div class="shell-dialog">${button('back',tr('← 返回','← Back'),'shell-back')}<p class="shell-kicker">MAKE YOURSELF AT HOME</p><h2>${tr('轻松一点玩','Play your way')}</h2>${button('sound',audio.muted?tr('音效：关闭','Sound: off'):tr('音效：开启','Sound: on'))}${button('language',getLang()==='en'?'中文':'English')}<div class="controls-sheet"><p>← → / A D　${tr('移动','Move')}</p><p>W / Space / ↑　${tr('跳跃','Jump')}</p><p>1 2 3 / Tab　${tr('切换伙伴，也可点击小鱼','Switch friends, or click a fish')}</p><p>Shift　${tr('冲刺','Dash')}　Esc　${tr('暂停','Pause')}</p></div><small>${tr('进度仅保存在本浏览器；换设备或清除浏览器数据不会同步。','Progress is stored in this browser only; it does not sync between devices.')}<br>${storageOK?'':tr('当前无法保存，请检查浏览器存储权限。','Storage is unavailable; progress cannot be saved.')}</small></div>`;
   else if(next==='credits')html=`<div class="shell-dialog">${back()}<p class="shell-kicker">MADE TOGETHER</p><h2>${tr('感谢每一位伙伴','Made with friends')}</h2><p>${tr('由 sendhome 项目小组共同制作。','Created by the sendhome project team.')}</p><p>${tr('玩法参考 Home Sheep Home；关卡与海底视觉见项目设计记录。代码、音效与文档有 AI 工具辅助。','Inspired by Home Sheep Home. See our repository for level and art records. AI tools assisted code, sound and documentation.')}</p><a href="https://github.com/sd5913/sendhome" target="_blank" rel="noopener">${tr('项目、素材与制作记录 ↗','Project, credits & development log ↗')}</a></div>`;
-  root.innerHTML=html;root.className='adventure-shell screen-'+next;root.setAttribute('aria-label',next==='home'?'Main menu':tr('冒险菜单','Adventure menu'));
+  root.innerHTML=html;root.className='adventure-shell screen-'+next;root.setAttribute('aria-label',next==='home'?'Main menu':next==='map'?'Select Level':tr('冒险菜单','Adventure menu'));
   if(focus)root.focus({preventScroll:true});
  }
  function navigate(id){
@@ -61,7 +94,12 @@ export function createShell({catalog,current,getLang,getState,isCoop,reset,go,au
   if(a==='resume'){resume();if(!getState().paused)show('game');return;}
   if(a==='retry'){reset();show('game');return;}
   if(a==='next'){const i=campaign.findIndex(e=>e.id===current.id);if(campaign[i+1])navigate(campaign[i+1].id);return;}
-  if(a==='demo'){demo=!demo;show('map',{focus:false});return;}
+  if(a==='demo'){
+   demo=!demo;
+   show('map',{focus:false});
+   root.querySelector('.chart-demo').focus({preventScroll:true});
+   return;
+  }
   if(a==='sound'){document.getElementById('sound').click();show('settings',{focus:false});return;}
   if(a==='language'){toggleLanguage();show('settings',{focus:false});return;}
   if(a==='lan'){getState().paused=false;show('game');document.getElementById('lan-toggle').click();return;}
