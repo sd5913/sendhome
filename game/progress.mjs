@@ -26,8 +26,15 @@ export const COSMETICS=collections.flatMap((groups,fish)=>groups.flatMap((items,
 )));
 const byId=new Map(COSMETICS.map(item=>[item.id,item]));
 export function skinSource(id){return 'art/wardrobe-v1/'+id+'.png';}
+export function wornTopSource(item,action='idle'){
+ return item?.slot==='top'&&['idle','run','jump'].includes(action)?`art/worn-tops-v2/${item.id}-${action}.png`:null;
+}
 export function outfitLayers(equipped){
  return ['top','hat','accessory'].map(slot=>byId.get(equipped?.[slot])).filter(Boolean);
+}
+export function wornAccessorySource(item,action='idle'){
+ return (item?.slot==='accessory'||item?.id==='a-snorkel')&&['idle','run','jump'].includes(action)
+  ?`art/worn-accessories-v3/${item.id}-${action}.png`:null;
 }
 function emptyOutfit(){return {hat:null,top:null,accessory:null};}
 const legacyPrices={sailor:1,coral:2,bubble:2};

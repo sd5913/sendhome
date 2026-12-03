@@ -272,6 +272,8 @@ body[data-screen="home"] .stage { background: #74c7c1; }
 .shop-fish-A { width: 121px; aspect-ratio: 92 / 114; background-image: url('art/fish_A_idle.png'); }
 .shop-fish-B { width: 158px; aspect-ratio: 148 / 124; background-image: url('art/fish_B_idle.png'); }
 .shop-fish-C { width: 161px; aspect-ratio: 172 / 158; background-image: url('art/fish_C_idle.png'); }
+.shop-worn-top { position: absolute; inset: 0; background: left top / 500% 100% no-repeat; pointer-events: none; }
+.shop-worn-accessory { inset: -50% -50% 0; }
 .shop-layer { position: absolute; transform: translateX(-50%); pointer-events: none; }
 .shop-catalog .wardrobe-tabs { flex-wrap: wrap; margin: 0 0 12px; }
 .shop-catalog button { border-color: #a68c75; padding: 7px 12px; }

@@ -1,4 +1,4 @@
-import {readProgress,writeProgress,completeLevel,equip,unequip,unlocked,formatTime,COSMETICS,SLOTS,skinSource,outfitLayers} from './progress.mjs?v=shared-1';
+import {readProgress,writeProgress,completeLevel,equip,unequip,unlocked,formatTime,COSMETICS,SLOTS,skinSource,outfitLayers,wornTopSource,wornAccessorySource} from './progress.mjs?v=shared-1';
 const mapPoints=[[13,64],[21,41],[30,60],[40,34],[50,61],[60,37],[72,55],[81,28],[90,52]];
 const narrowMapPoints=[[22,28],[50,26],[78,28],[78,48],[50,47],[22,48],[22,68],[50,69],[78,68]];
 const routePath=points=>points.map(([x,y],i)=>{
@@ -15,7 +15,7 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
  const outfits=save.equipped.map(outfitLayers);
  const root=document.createElement('section');root.className='adventure-shell';root.setAttribute('aria-label','Adventure menu');root.tabIndex=-1;
  document.querySelector('.canvas-box').append(root);
- let wardrobeSlot='hat',tryOn=null;
+ let wardrobeSlot='top',tryOn=null;
  let screen='home',demo=false,fish=0,recorded=false,result=null,previous='home',awaitingRestart=false;
  const tr=(zh,en)=>getLang()==='en'?en:zh;
  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -92,7 +92,7 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
     <div class="wardrobe-shop-layout">
      <div class="shop-mirror">
       <div class="shop-fish shop-fish-${'ABC'[fish]}">
-       ${outfitLayers(outfit).map(item=>{const [x,y,w]=item.fit;return `<img alt="" class="shop-layer" src="${skinSource(item.id)}" style="left:${x*100}%;top:${y*100}%;width:${w*100}%">`;}).join('')}
+       ${outfitLayers(outfit).map(item=>{const attached=wornAccessorySource(item);const worn=attached||wornTopSource(item);if(worn)return `<span aria-hidden="true" class="shop-worn-top${attached?' shop-worn-accessory':''}" style="background-image:url('${worn}')"></span>`;const [x,y,w]=item.fit;return `<img alt="" class="shop-layer" src="${skinSource(item.id)}" style="left:${x*100}%;top:${y*100}%;width:${w*100}%">`;}).join('')}
       </div>
       <p aria-live="polite">${preview?tr('试穿：','Trying on: ')+tr(preview.zh,preview.en):tr('当前搭配','Current outfit')}</p>
      </div>
@@ -108,7 +108,7 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
        ${preview&&equipped[wardrobeSlot]!==preview.id?`<button type="button" data-action="equip-skin" ${canEquip?'':'disabled'}>${owned?tr('装备','Equip'):canEquip?tr('购买并装备','Buy & equip'):tr('贝壳不足','Not enough shells')}</button>`:''}
        ${equipped[wardrobeSlot]?button('remove-skin',tr('卸下此栏','Remove equipped item')):''}
       </div>
-      <small>${tr('首次通关获得贝壳。搭配只在本机显示。','Earn shells on first clears. Outfits are visible on this device.')}</small>
+      <small>${tr('点单品可免费试穿。用通关获得的贝壳购买并装备后，进关卡也会穿着。','Pick any item to try it on for free. Earn shells on first clears, then buy and equip it to wear it in levels.')}</small>
      </div>
     </div>
    </div>`;

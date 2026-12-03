@@ -1,4 +1,5 @@
 import {drawMarinePlatform} from './marine-terrain.mjs?v=shared-1';
+import {wornTopSource,wornAccessorySource} from './progress.mjs?v=shared-1';
 import {createShell} from './shell.mjs?v=shared-1';
 import {requestLan} from './lan.mjs?v=shared-1';
 import {GameAudio,audioSnapshot,soundEvents,syncedSoundEvents} from './audio.mjs?v=shared-1';
@@ -998,20 +999,31 @@ fitGameCamera();
 window.addEventListener('resize',fitGameCamera);
 mobileViewport.addEventListener('change',fitGameCamera);
 const outfitImages=new Map();
-function drawFishOutfit(f,bounds){
+function drawFishOutfit(f,bounds,action,frame){
   const pieces=shell?.outfit(f.id);
   if(!pieces?.length)return;
   ctx.save();
   ctx.translate(bounds.left+bounds.width/2,bounds.top);
   if(f.facing<0)ctx.scale(-1,1);
-  for(const {id,src,fit:[center,top,width]} of pieces){
-    let art=outfitImages.get(id);
+  for(const item of pieces){
+    const {src,fit:[center,top,width]}=item;
+    const attached=wornAccessorySource(item,action);
+    const worn=attached||wornTopSource(item,action);
+    const imagePath=worn||src;
+    let art=outfitImages.get(imagePath);
     if(!art){
       art=new Image();
-      art.src=src;
-      outfitImages.set(id,art);
+      art.src=imagePath;
+      outfitImages.set(imagePath,art);
     }
     if(!art.naturalWidth)continue;
+    if(worn){
+      const fw=art.naturalWidth/5;
+      const ww=bounds.width*(attached?2:1);
+      const hh=bounds.height*(attached?1.5:1);
+      ctx.drawImage(art,frame*fw,0,fw,art.naturalHeight,-ww/2,bounds.height-hh,ww,hh);
+      continue;
+    }
     const w=width*bounds.width;
     ctx.drawImage(art,(center-.5)*bounds.width-w/2,top*bounds.height,w,w*art.naturalHeight/art.naturalWidth);
   }
@@ -1079,10 +1091,10 @@ function render(dt=0){
     const strip=art.fish[`${'ABC'[f.id]}/${action}`];
     const cx=f.x+f.width/2;
     ctx.save();ctx.globalAlpha=0.16;ctx.fillStyle='#123a4a';ctx.beginPath();ctx.ellipse(cx,f.y+f.height-2,f.width*0.46,5,0,0,Math.PI*2);ctx.fill();ctx.restore();
-    let spriteTop=f.y,drawn={left:f.x,top:f.y,width:f.width,height:f.height};
+    let frame=0,spriteTop=f.y,drawn={left:f.x,top:f.y,width:f.width,height:f.height};
     if(strip){
       const fw=strip.width/5,fh=strip.height;
-      const frame=action==='jump'?(f.vy<-250?0:f.vy<0?1:f.vy<250?2:3):Math.floor(state.elapsed*(action==='run'?12:5)+f.id*1.7)%5;
+      frame=action==='jump'?(f.vy<-250?0:f.vy<0?1:f.vy<250?2:3):Math.floor(state.elapsed*(action==='run'?12:5)+f.id*1.7)%5;
       let dh=f.height*1.2,dw=dh*fw/fh;
       if(f.id===1){dw=f.width*1.02;dh=dw*fh/fw;} // B's art is wide and squat
       else if(dw>f.width*1.3){dw=f.width*1.3;dh=dw*fh/fw;}
@@ -1094,7 +1106,7 @@ function render(dt=0){
     }else{
       ctx.fillStyle=f.color;ctx.fillRect(f.x,f.y,f.width,f.height);ctx.strokeStyle='#6c8070';ctx.lineWidth=1.5;ctx.strokeRect(f.x,f.y,f.width,f.height);
     }
-    drawFishOutfit(f,drawn);
+    if(strip)drawFishOutfit(f,drawn,action,frame);
     f.drawn=drawn;
     if(f.id===state.selected){ctx.strokeStyle='#ffd75e';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(drawn.left-4,drawn.top-4,drawn.width+8,drawn.height+8,7);ctx.stroke();text('▼',cx,drawn.top-10,14,'#8a6100','center');}
     if(f.arrived)text('✓',cx,drawn.top-14,15,'#2f6b4d','center');
