@@ -33,15 +33,15 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
   if(next==='home'){
    const sign=(action,icon,label)=>button(action,`<span class="sign-icon" aria-hidden="true">${icon}</span><span>${label}</span>`,'cover-sign');
    html=`<div class="home-scene" lang="en">
-    <h2 class="home-title">Send Fish<br>Home</h2>
+    <h2 class="sr-only">Little Fish Go Home</h2>
+    <img class="home-cover-art" src="art/cover-handpainted-v3.webp" width="1672" height="941" alt="" fetchpriority="high">
     <nav class="cover-signpost" aria-label="Main menu">
-      ${sign('continue','▶',save.lastLevel?'Continue Game':'Start Game')}
+      ${sign('continue','▶','Continue Game')}
       ${sign('map','⌁','Select Level')}
       ${sign('lan','♧','Play with Friends')}
       ${sign('settings','⚙','Settings')}
       ${sign('wardrobe','✿','Shell Wardrobe')}
     </nav>
-    ${fishes()}
     <div class="cover-credits">${button('credits','Credits')}</div>
    </div>`;
   }

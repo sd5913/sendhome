@@ -50,102 +50,64 @@ canvas{width:auto;height:auto;max-width:100%;max-height:calc(100svh - 90px)}
 
 @media(max-width:480px){.ocean-route{height:390px;margin-inline:0}.adventure-shell .route-node{width:52px}.node-name{white-space:normal;max-width:54px;min-height:24px;line-height:1.35}.node-time{font-size:8px}.node-shell{width:34px;height:33px}.map-heading h2{font-size:25px}.home-scene>.shell-fishes{bottom:4%;transform:scale(.5)}.home-links{flex-wrap:wrap}.result-metrics{gap:12px}.result-metrics strong{font-size:16px}}
 
-/* Illustrated English cover. The signpost is made of real menu buttons. */
-.screen-home {
-  background: #28a9db url('art/cover-painted-v1.jpg') center bottom / cover no-repeat;
-}
+/* Paint the cover once; position semantic buttons over the painted planks. */
+.screen-home { background: #74c7c1; }
 .screen-home::before { content: none; }
+.canvas-box:has(.screen-home:not([hidden])) {
+  width: min(100%, calc((100svh - 24px) * 16 / 9));
+  margin-inline: auto;
+  min-height: 0;
+  aspect-ratio: 1672 / 941;
+}
+.canvas-box:has(.screen-home:not([hidden])) > canvas { position: absolute; inset: 0; }
+body[data-screen="home"] .stage { background: #74c7c1; }
 .screen-home .home-scene {
-  min-height: 100%;
-  padding: clamp(42px, 6vw, 88px) 8% 54px;
-  display: grid;
-  grid-template-columns: minmax(230px, .85fr) 1.45fr;
-  align-items: start;
-  gap: 5%;
+  min-height: 0; height: 100%; padding: 0;
   font-family: 'Chalkboard SE', 'Comic Sans MS', 'Trebuchet MS', system-ui, sans-serif;
 }
-.screen-home .home-title {
-  grid-column: 2;
-  grid-row: 1;
-  z-index: 1;
-  text-align: center;
-  color: #14589b;
-  font-size: clamp(58px, 8.5vw, 124px) !important;
-  line-height: .95 !important;
-  letter-spacing: -.045em !important;
-  font-weight: 900;
-  paint-order: stroke fill;
-  -webkit-text-stroke: .115em #fff5da;
-  text-shadow: 0 9px 0 #247eac66;
-  transform: rotate(-5deg);
-}
-.cover-signpost {
-  grid-column: 1;
-  grid-row: 1;
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  margin-top: 22px;
-  padding: 14px 0 30px;
-  isolation: isolate;
-}
-.cover-signpost::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -16px auto -34px 45%;
-  width: 15%;
-  transform: rotate(8deg);
-  border: 3px solid #594638;
-  border-radius: 46% 43% 12% 18% / 5% 4% 3% 4%;
-  background: repeating-linear-gradient(95deg,#795035 0 6px,#ac784c 7px 13px,#c5915e 15px 20px);
-  box-shadow: 4px 5px 0 #154b7466;
-}
+.home-cover-art { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: fill; }
+.cover-signpost { position: absolute; inset: 0; pointer-events: none; }
 .screen-home .cover-sign {
-  --tilt: 3deg;
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: .65em;
-  width: 100%;
-  min-height: 52px;
-  padding: .55em .8em;
-  border: 3px solid #694b3f;
-  border-radius: 10% 7% 9% 5% / 28% 19% 29% 24%;
-  color: #593926;
-  background: repeating-linear-gradient(4deg,#fff2d100 0 8px,#93542f15 9px 10px,#fff2d100 11px 17px), linear-gradient(110deg,#f5d396,#fff1cd 50%,#e6b575);
-  box-shadow: inset 0 -5px 0 #ac70424d, 3px 5px 0 #234474a6;
-  font-size: clamp(17px, 2.25vw, 32px);
-  font-weight: 800;
-  transform: rotate(var(--tilt));
+  position: absolute; display: grid; place-content: center;
+  left: var(--x); top: var(--y); width: var(--w); height: 10%;
+  padding: 0; border: 0; border-radius: 12% / 29%;
+  background: transparent; color: #593926; box-shadow: none;
+  transform: rotate(4.4deg);
+  pointer-events: auto; touch-action: manipulation;
 }
-.screen-home .cover-sign:nth-child(even) { --tilt: -3deg; width: 96%; }
+.screen-home .cover-sign:nth-child(1) { --x: 6.8%; --y: 22.4%; --w: 25.4%; }
+.screen-home .cover-sign:nth-child(2) { --x: 6%; --y: 32.9%; --w: 25.5%; }
+.screen-home .cover-sign:nth-child(3) { --x: 5.6%; --y: 43.2%; --w: 25.2%; }
+.screen-home .cover-sign:nth-child(4) { --x: 5.3%; --y: 53.6%; --w: 24.7%; }
+.screen-home .cover-sign:nth-child(5) { --x: 5%; --y: 64%; --w: 24.1%; }
+.screen-home .cover-sign > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .screen-home .cover-sign:hover:not(:disabled) {
-  background-color: #fff7de;
-  filter: brightness(1.08);
-  transform: translateY(-3px) rotate(var(--tilt));
+  transform: rotate(4.4deg); background: #fff2c933;
+  box-shadow: inset 0 0 0 2px #fff0c8ca;
 }
-.sign-icon { flex: 0 0 1.1em; color: #2b5e80; text-align: center; }
-.screen-home .home-scene > .shell-fishes {
-  right: 9%;
-  bottom: 8%;
-  transform: scale(.85);
-  transform-origin: bottom right;
-}
-.cover-credits { position: absolute; right: 22px; bottom: 15px; z-index: 2; }
+.screen-home .cover-sign:focus-visible { outline: 3px solid #102b44; outline-offset: 2px; }
+.cover-credits { position: absolute; right: 2%; bottom: 2%; z-index: 2; }
 .screen-home .cover-credits button {
-  background: #fff3d8;
-  color: #593926;
-  border-color: #694b3f;
-  font-weight: 700;
-  padding: 6px 15px;
+  background: #fff3d8; color: #593926; border-color: #694b3f;
+  font-weight: 700; min-height: 38px; padding: 6px 15px;
 }
-@media (max-width: 760px) {
-  .screen-home .home-scene { padding: 38px 6% 60px; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .screen-home .home-title { grid-row: 1; grid-column: 1; font-size: clamp(42px, 12vw, 79px) !important; }
-  .cover-signpost { grid-column: 1; grid-row: 2; justify-self: center; width: min(100%, 320px); margin-top: 0; }
-  .screen-home .home-scene > .shell-fishes { display: none; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .canvas-box:has(.screen-home:not([hidden])) { width: 100%; aspect-ratio: auto; display: block; }
+  .screen-home { position: relative; inset: auto; }
+  .screen-home .home-scene { height: auto; }
+  .home-cover-art { position: static; display: block; height: auto; aspect-ratio: 1.19; object-fit: cover; object-position: right; }
+  .cover-signpost { position: static; display: grid; gap: 7px; padding: 12px 20px 8px; }
+  .screen-home .cover-sign, .screen-home .cover-sign:nth-child(n) {
+    position: static; display: flex; align-items: center; place-content: start;
+    gap: .8em; padding: 8px 14px; width: 100%; height: auto; min-height: 44px;
+    transform: none; text-align: left; font-weight: 750; font-size: 17px;
+    border: 2px solid #694b3f; border-radius: 9px 12px 10px 8px;
+    background: repeating-linear-gradient(4deg,#fff2d100 0 8px,#93542f15 9px 10px,#fff2d100 11px 17px), linear-gradient(105deg,#f5d396,#fff1cd 65%,#e6b575);
+  }
+  .screen-home .cover-sign:hover:not(:disabled) { transform: none; }
+  .screen-home .cover-sign > span { position: static; width: auto; height: auto; clip-path: none; }
+  .screen-home .sign-icon { flex: 0 0 1.3em; text-align: center; color: #2b5e80; }
+  .cover-credits { position: static; text-align: right; padding: 4px 20px 12px; }
 }
 
 /* Treasure chart artwork is separate from the interactive route. */
