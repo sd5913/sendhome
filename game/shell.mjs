@@ -9,6 +9,9 @@ const routePath=points=>points.map(([x,y],i)=>{
 }).join(' ');
 const slotLabels={hat:['帽子','Hats'],top:['上衣','Tops'],accessory:['配饰','Accessories']};
 
+const wardrobeShell=`<svg class="wardrobe-shell-icon" aria-hidden="true" viewBox="0 0 42 34"><path d="M19 32C11 31 2 24 2 17c0-4 3-7 6-7 0-5 6-7 10-4 3-6 10-5 13 0 5-1 8 2 8 6 6 8-7 17-16 20Z" fill="#ef9e9d" stroke="#5c4746" stroke-width="2.3" stroke-linejoin="round"/><path d="M9 13q4 12 10 16M17 8l4 20m8-20-6 20m13-14q-4 11-10 15" fill="none" stroke="#faebd9" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const fittingFrame=`<svg class="fitting-frame" viewBox="0 0 480 420" preserveAspectRatio="none" aria-hidden="true"><path d="M106 370c-47-46-71-94-48-130-38-35-26-94 18-114-14-45 18-80 62-80 20-45 70-47 102-24 31-24 82-20 104 23 43 0 73 35 61 79 43 22 55 78 17 114 23 40 0 88-47 132Z" fill="#bcded1" stroke="#5c5144" stroke-width="15" stroke-linejoin="round"/><path d="M106 370c-47-46-71-94-48-130-38-35-26-94 18-114-14-45 18-80 62-80 20-45 70-47 102-24 31-24 82-20 104 23 43 0 73 35 61 79 43 22 55 78 17 114 23 40 0 88-47 132Z" fill="none" stroke="#e8b981" stroke-width="10" stroke-linejoin="round"/><path d="m114 123 8-15m235 180 10-22" stroke="#e7f1da" stroke-width="4" stroke-linecap="round"/></svg>`;
+
 export function createShell({catalog,current,getLang,getState,isCoop,canChangeLevel,reset,go,audio,toggleLanguage,onScreen=()=>{},resume=()=>{getState().paused=false;}}){
  let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem:()=>{throw Error('storage unavailable');}};}
  const save=readProgress(storage),campaign=catalog.filter(x=>x.id!=='mechanics-test');
@@ -28,7 +31,6 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
  function show(next,{focus=true}={}){
   onScreen(next,screen);screen=next;root.hidden=next==='game';document.body.dataset.screen=next;
   if(next==='game'){root.innerHTML='';return;}
-  const coins=`<span class="shell-coins">◌ ${save.shells} ${tr('贝壳','shells')}</span>`;
   let html='';
   if(next==='home'){
    const sign=(action,icon,label)=>button(action,`<span class="sign-icon" aria-hidden="true">${icon}</span><span>${label}</span>`,'cover-sign');
@@ -86,29 +88,43 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
    const outfit=preview?{...equipped,[wardrobeSlot]:preview.id}:equipped;
    const owned=preview&&save.owned.includes(preview.id);
    const canEquip=preview&&(owned||save.shells>=preview.cost);
-   html=`${back()}${coins}<div class="wardrobe-scene wardrobe-shop">
-    <h2>${tr('贝壳衣橱','Shell Wardrobe')}</h2>
-    <div class="wardrobe-tabs">${['A','B','C'].map((id,i)=>button('fish-'+i,`${tr('鱼','Fish')} ${id}`,fish===i?'selected':'')).join('')}</div>
+   const isWearing=preview&&equipped[wardrobeSlot]===preview.id;
+   const status=preview
+    ?(isWearing?tr('已装备：','Equipped: '):tr('试穿中：','Trying on: '))+tr(preview.zh,preview.en)
+    :tr('当前搭配','Current outfit');
+   const pick=(action,label,active)=>`<button type="button" data-action="${action}" aria-pressed="${active}" class="${active?'selected':''}">${label}</button>`;
+   html=`<div class="wardrobe-scene wardrobe-shop" lang="${tr('zh-CN','en')}">
+    <div class="tailor-header">
+     ${button('home',`<span aria-hidden="true">‹</span> ${tr('返回','Back')}`,'tailor-wood tailor-back')}
+     <h2 class="tailor-wood">${wardrobeShell}${tr('贝壳衣橱','Shell Wardrobe')}</h2>
+     <div class="tailor-utilities">
+      <span class="tailor-wood tailor-balance" aria-label="${save.shells} ${tr('枚贝壳','shells')}">${wardrobeShell}<strong>${save.shells}</strong></span>
+      ${button('wardrobe-language',tr('English','中文'),'tailor-wood tailor-language')}
+     </div>
+    </div>
     <div class="wardrobe-shop-layout">
      <div class="shop-mirror">
+      ${fittingFrame}
+      <div class="wardrobe-tabs tailor-fish-nav" role="group" aria-label="${tr('选择小鱼','Choose a fish')}">${['A','B','C'].map((id,i)=>pick('fish-'+i,`<span class="sr-only">${tr('鱼','Fish')} </span>${id}`,fish===i)).join('')}</div>
+      <div class="tailor-stage" aria-hidden="true"></div>
       <div class="shop-fish shop-fish-${'ABC'[fish]}">
        ${outfitLayers(outfit).map(item=>{const attached=wornAccessorySource(item);const worn=attached||wornTopSource(item);if(worn)return `<span aria-hidden="true" class="shop-worn-top${attached?' shop-worn-accessory':''}" style="background-image:url('${worn}')"></span>`;const [x,y,w]=item.fit;return `<img alt="" class="shop-layer" src="${skinSource(item.id)}" style="left:${x*100}%;top:${y*100}%;width:${w*100}%">`;}).join('')}
       </div>
-      <p aria-live="polite">${preview?tr('试穿：','Trying on: ')+tr(preview.zh,preview.en):tr('当前搭配','Current outfit')}</p>
+      <p class="tailor-wood tailor-fit-label" role="status">${status}</p>
      </div>
      <div class="shop-catalog">
-      <div class="wardrobe-tabs shop-slots">${SLOTS.map(slot=>button('slot-'+slot,tr(...slotLabels[slot]),slot===wardrobeSlot?'selected':'')).join('')}</div>
+      <div class="wardrobe-tabs shop-slots" role="group" aria-label="${tr('商品分类','Item categories')}">${SLOTS.map(slot=>pick('slot-'+slot,tr(...slotLabels[slot]),slot===wardrobeSlot)).join('')}</div>
       <div class="wardrobe-items">${items.map(item=>{
        const label=tr(item.zh,item.en);
-       const status=equipped[item.slot]===item.id?tr('已装备','Equipped'):save.owned.includes(item.id)?tr('已拥有','Owned'):`${item.cost} ◌`;
+       const itemStatus=equipped[item.slot]===item.id?tr('已装备','Equipped'):save.owned.includes(item.id)?tr('已拥有','Owned'):null;
        return `<button type="button" data-preview="${item.id}" aria-pressed="${item.id===tryOn}" class="${item.id===tryOn?'selected':''}">
-        <img src="${skinSource(item.id)}" alt=""><span>${label}</span><small>${status}</small></button>`;
+        <span class="tailor-item-art"><img src="${skinSource(item.id)}" alt=""></span><span class="tailor-item-name">${label}</span><small>${itemStatus||`${wardrobeShell}${item.cost}<span class="sr-only"> ${tr('贝壳','shell')}</span>`}</small></button>`;
       }).join('')}</div>
       <div class="shop-actions">
-       ${preview&&equipped[wardrobeSlot]!==preview.id?`<button type="button" data-action="equip-skin" ${canEquip?'':'disabled'}>${owned?tr('装备','Equip'):canEquip?tr('购买并装备','Buy & equip'):tr('贝壳不足','Not enough shells')}</button>`:''}
-       ${equipped[wardrobeSlot]?button('remove-skin',tr('卸下此栏','Remove equipped item')):''}
+       ${preview&&!isWearing?`<button type="button" class="tailor-buy" data-action="equip-skin" ${canEquip?'':'disabled'}>${owned?tr('装备','Equip'):canEquip?tr('购买并装备','Buy & equip'):tr('贝壳不足','Not enough shells')}</button>`:''}
+       ${equipped[wardrobeSlot]?button('remove-skin',tr('卸下','Remove'),'tailor-remove'):''}
       </div>
-      <small>${tr('点单品可免费试穿。用通关获得的贝壳购买并装备后，进关卡也会穿着。','Pick any item to try it on for free. Earn shells on first clears, then buy and equip it to wear it in levels.')}</small>
+      <p class="tailor-hint">${tr('点单品免费试穿。贝壳在首次通关时获得。','Tap an item to try it on for free. Earn shells on first clears.')}</p>
      </div>
     </div>
    </div>`;
@@ -140,6 +156,7 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
   const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;audio.play('switch');
   if(a.startsWith('fish-')){fish=Number(a.slice(-1));tryOn=null;refreshWardrobe(`[data-action="${a}"]`);return;}
   if(a.startsWith('slot-')){wardrobeSlot=a.slice(5);tryOn=null;refreshWardrobe(`[data-action="${a}"]`);return;}
+  if(a==='wardrobe-language'){toggleLanguage();root.querySelector('[data-action=wardrobe-language]')?.focus({preventScroll:true});return;}
   if(a==='equip-skin'){
    if(equip(save,fish,tryOn)){outfits[fish]=outfitLayers(save.equipped[fish]);persist();audio.play('key');refreshWardrobe(`[data-preview="${tryOn}"]`);}
    return;
