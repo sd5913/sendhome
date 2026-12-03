@@ -151,7 +151,9 @@ Three fish with different sizes, weights and speeds must work together through a
 
 ### LAN co-op
 
-**Current LAN multiplayer entry: [Open the LAN game](http://192.168.0.214:8080/game/?level=level-1).** This is a private LAN address, not a public deployment. All players must be on the host's LAN, with the host computer powered on and `node scripts/lan_server.mjs` running. Select the same level; one player creates a room and the other two join with its password. State updates use server push and client-side position interpolation to reduce stutter. If the host IP or network changes, use the new URL printed by the server. Publishing this link on GitHub does not keep the server running or make it reachable from outside the LAN.
+After joining once, keep the game tabs open. The host can pick the next level on the results screen or on the map. The other tabs follow automatically and keep the same room and fish. Restart the Node server after updating the project to enable room-level switching.
+
+**LAN multiplayer entry: use the LAN URL printed by the Node server.** This is a private LAN address, not a public deployment. All players must be on the host's LAN, with the host computer powered on and `node scripts/lan_server.mjs` running. Select the same level; one player creates a room and the other two join with its password. State updates use server push and client-side position interpolation to reduce stutter. If the host IP or network changes, use the new URL printed by the server. Publishing this link on GitHub does not keep the server running or make it reachable from outside the LAN.
 
 GitHub Pages and Python static previews cannot host rooms. Run the Node LAN server and open its printed LAN IP URL on every computer. `localhost` on a teammate’s computer points to that teammate, not the host. Check `/api/health` for `sendhome-lan`; the room panel now detects static hosting and reports timeouts.
 

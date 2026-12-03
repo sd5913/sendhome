@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLanServer} from './lan_server.mjs';
 
-test('LAN rooms require the password, assign roles, and restrict host snapshots',async t=>{
+test('LAN rooms authenticate players and keep their roles across level changes',async t=>{
   const server=createLanServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>new Promise(resolve=>{
@@ -53,11 +53,43 @@ test('LAN rooms require the password, assign roles, and restrict host snapshots'
   assert.equal(updatedSnapshot.status,200);
   const pushedEvent=await reader.read();
   assert.match(new TextDecoder().decode(pushedEvent.value),/"x":42/);
-  await reader.cancel();
 
   const stateResponse=await fetch(`${base}/api/rooms/state?roomId=${roomId}`,{headers:{Authorization:`Bearer ${hostToken}`}});
   const state=await stateResponse.json();
   assert.equal(state.players.filter(Boolean).length,3);
   assert.equal(state.inputs[inputRole].axis,1);
   assert.equal(state.snapshot,null);
+
+  const roomPath=(action,round)=>`/api/rooms/${action}?roomId=${roomId}&round=${round}`;
+  assert.equal((await post(roomPath('level',0),{levelId:'level-2'},playerB.body.token)).status,403);
+  assert.equal((await post(roomPath('level',0),{levelId:'not-a-level'},hostToken)).status,400);
+  assert.equal((await post(roomPath('action',0),{type:'reset'},playerB.body.token)).status,200);
+  const moved=await post(roomPath('level',0),{levelId:'level-2'},hostToken);
+  assert.equal(moved.status,200);
+  assert.equal(moved.body.round,1);
+  const switchEvent=await reader.read();
+  assert.match(new TextDecoder().decode(switchEvent.value),/"levelId":"level-2","round":1,"snapshot":null/);
+  await reader.cancel();
+
+  const get=(action,round,token)=>fetch(base+roomPath(action,round),{headers:{Authorization:`Bearer ${token}`}});
+  for(const {role,token} of [create.body,playerB.body,playerC.body]){
+    const resumed=await get('session',0,token);
+    assert.equal(resumed.status,200);
+    const room=await resumed.json();
+    assert.equal(room.levelId,'level-2');
+    assert.equal(room.role,role);
+    assert.deepEqual(room.players,[true,true,true]);
+  }
+  const newState=await (await get('state',1,hostToken)).json();
+  assert.equal(newState.action,null);
+  assert.ok(newState.inputs.every(input=>input.axis===0));
+  assert.equal((await post(roomPath('snapshot',0),{fish:[{x:42}]},hostToken)).status,409);
+  assert.equal((await post(roomPath('input',0),{input:{axis:1}},playerB.body.token)).status,409);
+  assert.equal((await post(roomPath('action',0),{type:'reset'},playerB.body.token)).status,409);
+  assert.equal((await post(roomPath('snapshot',1),{fish:[{x:9}]},hostToken)).status,200);
+  assert.equal((await post(roomPath('input',1),{input:{axis:-1}},playerB.body.token)).status,200);
+  const next=await post(roomPath('level',1),{levelId:'level-3'},hostToken);
+  assert.equal(next.body.levelId,'level-3');
+  assert.equal(next.body.round,2);
+  assert.deepEqual(next.body.players,[true,true,true]);
 });

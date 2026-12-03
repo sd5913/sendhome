@@ -18,7 +18,7 @@ export async function requestLan(path,{method='GET',data,session,lang='zh',base=
   const raw=await response.text();
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error(lanError('static',lang));
   let result;try{result=JSON.parse(raw);}catch{throw Error(lanError('response',lang));}
-  if(!response.ok)throw Error(result.error||`HTTP ${response.status}`);
+  if(!response.ok)throw Object.assign(Error(result.error||`HTTP ${response.status}`),{status:response.status});
   return result;
  }catch(error){if(error.name==='AbortError')throw Error(lanError('timeout',lang));throw error;}
  finally{clearTimeout(timer);}

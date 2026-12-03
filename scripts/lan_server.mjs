@@ -42,6 +42,8 @@ function newToken(){return randomBytes(32).toString('hex');}
 
 export function createLanServer(){
   const rooms=new Map();
+  const levelIds=readFile(join(root,'levels/index.json'),'utf8')
+    .then(data=>new Set(JSON.parse(data).map(level=>level.id)));
   const server=http.createServer(async(req,res)=>{
     if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
     const url=new URL(req.url,'http://lan.local');
@@ -54,10 +56,10 @@ export function createLanServer(){
         if(typeof data.levelId!=='string'||!/^[a-z0-9-]+$/.test(data.levelId))return send(res,400,{error:'无效的关卡'});
         for(const room of rooms.values())if(matchesPassword(room,password))return send(res,409,{error:'这个密码已被其他房间使用，请换一个'});
         const id=randomBytes(12).toString('hex'),salt=randomBytes(16),token=newToken();
-        const room={id,levelId:data.levelId,salt,passwordHash:hashPassword(password,salt),members:[null,null,null],inputs:[null,null,null],snapshot:null,action:null,clients:new Map(),updated:Date.now(),createdAt:Date.now()};
+        const room={id,levelId:data.levelId,round:0,salt,passwordHash:hashPassword(password,salt),members:[null,null,null],inputs:[null,null,null],snapshot:null,action:null,clients:new Map(),updated:Date.now(),createdAt:Date.now()};
         room.members[0]={token,lastSeen:Date.now()};
         rooms.set(id,room);
-        return send(res,201,{roomId:id,token,role:0,levelId:room.levelId});
+        return send(res,201,{roomId:id,token,role:0,levelId:room.levelId,round:room.round});
       }
       if(req.method==='POST'&&url.pathname==='/api/rooms/join'){
         const data=await readJson(req);
@@ -70,10 +72,14 @@ export function createLanServer(){
         const role=[1,2].find(candidate=>!room.members[candidate]||Date.now()-room.members[candidate].lastSeen>=MEMBER_TIMEOUT);
         if(role===undefined)return send(res,409,{error:'房间已满，鱼 B 和鱼 C 都已有玩家'});
         const token=newToken();
+        for(const [client,assigned] of room.clients)if(assigned===role){
+          room.clients.delete(client);
+          client.end();
+        }
         room.members[role]={token,lastSeen:Date.now()};
         room.inputs[role]=null;
         broadcastRoom(room);
-        return send(res,200,{roomId:room.id,token,role,levelId:room.levelId});
+        return send(res,200,{roomId:room.id,token,role,levelId:room.levelId,round:room.round});
       }
       if(url.pathname.startsWith('/api/rooms/')){
         const roomId=url.searchParams.get('roomId')||'';
@@ -83,6 +89,28 @@ export function createLanServer(){
         const role=room.members.findIndex(member=>member&&member.token===token);
         if(role<0)return send(res,401,{error:'房间登录已失效，请重新加入'});
         room.members[role].lastSeen=Date.now();
+        if(req.method==='GET'&&url.pathname==='/api/rooms/session'){
+          return send(res,200,{...roomUpdate(room),role});
+        }
+        const round=url.searchParams.get('round')??'0';
+        if(req.method==='POST'&&url.pathname==='/api/rooms/level'){
+          if(role!==0)return send(res,403,{error:'只有房主可以为房间切换关卡'});
+          const data=await readJson(req);
+          if(!(await levelIds).has(data.levelId))return send(res,400,{error:'无效的关卡'});
+          if(round!==String(room.round))return send(res,409,{error:'房间已经切换关卡'});
+          if(data.levelId!==room.levelId){
+            room.levelId=data.levelId;
+            room.round++;
+            room.snapshot=null;
+            room.inputs.fill(null);
+            room.action=null;
+            room.updated=Date.now();
+            broadcastRoom(room);
+          }
+          return send(res,200,roomUpdate(room));
+        }
+        const freshRound=()=>round===String(room.round)&&room.members[role]?.token===token;
+        const stale=()=>send(res,409,{error:'房间已经切换关卡'});
         if(req.method==='GET'&&url.pathname==='/api/rooms/events'){
           if(role===0)return send(res,403,{error:'房主使用状态接口'});
           res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
@@ -94,26 +122,30 @@ export function createLanServer(){
         }
         if(req.method==='POST'&&url.pathname==='/api/rooms/input'){
           const data=await readJson(req),input=data.input||{};
+          if(!freshRound())return stale();
           room.inputs[role]={axis:Math.max(-1,Math.min(1,Number(input.axis)||0)),jump:!!input.jump,dash:!!input.dash,at:Date.now()};
           return send(res,200,{ok:true});
         }
         if(req.method==='POST'&&url.pathname==='/api/rooms/snapshot'){
           if(role!==0)return send(res,403,{error:'只有房主可以同步游戏状态'});
-          room.snapshot=await readJson(req);room.updated=Date.now();
+          const snapshot=await readJson(req);
+          if(!freshRound())return stale();
+          room.snapshot=snapshot;room.updated=Date.now();
           broadcastRoom(room);
           return send(res,200,{ok:true});
         }
         if(req.method==='POST'&&url.pathname==='/api/rooms/action'){
           const data=await readJson(req);
+          if(!freshRound())return stale();
           if(!['pause','reset'].includes(data.type))return send(res,400,{error:'无效的房间操作'});
           room.action={type:data.type,at:Date.now()};
           return send(res,200,{ok:true});
         }
         if(req.method==='GET'&&url.pathname==='/api/rooms/state'){
           const inputs=room.inputs.map(input=>input&&Date.now()-input.at<INPUT_TIMEOUT?input:{axis:0,jump:false,dash:false,at:0});
-          const action=role===0?room.action:null;
-          if(role===0)room.action=null;
-          return send(res,200,{snapshot:null,inputs,players:room.members.map(Boolean),action,updated:room.updated});
+          const action=role===0&&freshRound()?room.action:null;
+          if(role===0&&freshRound())room.action=null;
+          return send(res,200,{...roomUpdate(room),snapshot:null,inputs,action});
         }
       }
       let pathname=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).replace(/^\/+/,'');
@@ -136,7 +168,7 @@ export function createLanServer(){
 }
 
 function roomUpdate(room){
-  return {snapshot:room.snapshot,players:room.members.map(Boolean),updated:room.updated};
+  return {levelId:room.levelId,round:room.round,snapshot:room.snapshot,players:room.members.map(Boolean),updated:room.updated};
 }
 
 function broadcastRoom(room){
