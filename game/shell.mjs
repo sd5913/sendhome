@@ -1,4 +1,4 @@
-import {readProgress,writeProgress,completeLevel,equip,unlocked,formatTime} from './progress.mjs?v=shared-1';
+import {readProgress,writeProgress,completeLevel,equip,unequip,unlocked,formatTime,COSMETICS,SLOTS,skinSource,outfitLayers} from './progress.mjs?v=shared-1';
 const mapPoints=[[13,64],[21,41],[30,60],[40,34],[50,61],[60,37],[72,55],[81,28],[90,52]];
 const narrowMapPoints=[[22,28],[50,26],[78,28],[78,48],[50,47],[22,48],[22,68],[50,69],[78,68]];
 const routePath=points=>points.map(([x,y],i)=>{
@@ -7,12 +7,15 @@ const routePath=points=>points.map(([x,y],i)=>{
  const middleX=(lastX+x)/2;
  return `C ${middleX} ${lastY}, ${middleX} ${y}, ${x} ${y}`;
 }).join(' ');
-const names={none:['原本的我','Original'],sailor:['水手帽','Sailor cap'],coral:['珊瑚花','Coral bloom'],bubble:['气泡光环','Bubble halo']};
+const slotLabels={hat:['帽子','Hats'],top:['上衣','Tops'],accessory:['配饰','Accessories']};
+
 export function createShell({catalog,current,getLang,getState,isCoop,canChangeLevel,reset,go,audio,toggleLanguage,onScreen=()=>{},resume=()=>{getState().paused=false;}}){
  let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem:()=>{throw Error('storage unavailable');}};}
  const save=readProgress(storage),campaign=catalog.filter(x=>x.id!=='mechanics-test');
+ const outfits=save.equipped.map(outfitLayers);
  const root=document.createElement('section');root.className='adventure-shell';root.setAttribute('aria-label','Adventure menu');root.tabIndex=-1;
  document.querySelector('.canvas-box').append(root);
+ let wardrobeSlot='hat',tryOn=null;
  let screen='home',demo=false,fish=0,recorded=false,result=null,previous='home',awaitingRestart=false;
  const tr=(zh,en)=>getLang()==='en'?en:zh;
  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -76,7 +79,40 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
   else if(next==='result'){
    const s=getState(),preview=new URLSearchParams(location.search).get('done')==='1';
    html=`<div class="result-scene"><p class="shell-kicker">${tr('三位伙伴，一个也不少','ALL THREE, HOME TOGETHER')}</p><h2>${tr('这一程，完成！','A journey, complete!')}</h2><p>${title(current)} · ${isCoop()?tr('合作模式','Co-op'):tr('单人模式','Solo')}</p><div class="result-time">${formatTime(s.elapsed)}</div><p class="result-record">${preview?tr('预览结算 · 不计入存档','Preview · not saved'):result?.newBest?tr('✦ 刷新个人最佳','✦ A new personal best'):tr('每一次合作，都值得庆祝','Every little journey counts')}</p><div class="result-metrics"><span>${tr('最佳用时','Best time')}<strong>${formatTime(result?.best??s.elapsed)}</strong></span><span>${tr('跌落复位','Falls')}<strong>${s.falls||0}</strong></span><span>${tr('首次通关奖励','First-clear reward')}<strong>+${result?.reward||0} ◌</strong></span></div>${fishes()}<div class="result-actions">${campaign.findIndex(e=>e.id===current.id)<campaign.length-1&&current.id!=='mechanics-test'?(canChangeLevel()?button('next',tr('下一片海域 →','Next waters →'),'primary'):`<p>${tr('等待房主切换关卡','Waiting for the host to choose the next level')}</p>`):button('map',tr('冒险完成 · 查看海图','Adventure complete · Ocean map'),'primary')}${button('retry',tr('再挑战一次','Try again'))}${button('map',tr('返回海图','Ocean map'))}</div></div>`;
-  }else if(next==='wardrobe')html=`${back()}${coins}<div class="wardrobe-scene"><p class="shell-kicker">LITTLE TREASURES</p><h2>${tr('贝壳衣橱','Shell wardrobe')}</h2><p>${tr('首次通过每关获得 1 枚贝壳。装饰只改变外观，仅在本机显示。','Earn one shell per first clear. Cosmetics never change abilities and display locally.')}</p><div class="wardrobe-tabs">${['A','B','C'].map((id,i)=>button('fish-'+i,`${tr('鱼','Fish')} ${id}`,fish===i?'selected':'')).join('')}</div><div class="wardrobe-preview"><div class="shell-fish fish-${'ABC'[fish]}"></div><span class="preview-accessory accessory-${save.equipped[fish]}"></span></div><div class="wardrobe-items">${Object.entries(names).map(([id,label])=>{const owned=save.owned.includes(id),cost=id==='none'?0:id==='sailor'?1:2;return `<button type="button" data-equip="${id}" ${!owned&&save.shells<cost?'disabled':''} class="${save.equipped[fish]===id?'selected':''}"><span class="item-icon icon-${id}">${{none:'○',sailor:'⚓',coral:'✿',bubble:'◌'}[id]}</span>${label[getLang()==='en'?1:0]}<small>${save.equipped[fish]===id?tr('已装备','Equipped'):owned?tr('已拥有 · 装备','Owned · Equip'):`${cost} ◌`}</small></button>`;}).join('')}</div></div>`;
+  }else if(next==='wardrobe'){
+   const equipped=save.equipped[fish];
+   const items=COSMETICS.filter(item=>item.fish===fish&&item.slot===wardrobeSlot);
+   const preview=items.find(item=>item.id===tryOn);
+   const outfit=preview?{...equipped,[wardrobeSlot]:preview.id}:equipped;
+   const owned=preview&&save.owned.includes(preview.id);
+   const canEquip=preview&&(owned||save.shells>=preview.cost);
+   html=`${back()}${coins}<div class="wardrobe-scene wardrobe-shop">
+    <h2>${tr('贝壳衣橱','Shell Wardrobe')}</h2>
+    <div class="wardrobe-tabs">${['A','B','C'].map((id,i)=>button('fish-'+i,`${tr('鱼','Fish')} ${id}`,fish===i?'selected':'')).join('')}</div>
+    <div class="wardrobe-shop-layout">
+     <div class="shop-mirror">
+      <div class="shop-fish shop-fish-${'ABC'[fish]}">
+       ${outfitLayers(outfit).map(item=>{const [x,y,w]=item.fit;return `<img alt="" class="shop-layer" src="${skinSource(item.id)}" style="left:${x*100}%;top:${y*100}%;width:${w*100}%">`;}).join('')}
+      </div>
+      <p aria-live="polite">${preview?tr('试穿：','Trying on: ')+tr(preview.zh,preview.en):tr('当前搭配','Current outfit')}</p>
+     </div>
+     <div class="shop-catalog">
+      <div class="wardrobe-tabs shop-slots">${SLOTS.map(slot=>button('slot-'+slot,tr(...slotLabels[slot]),slot===wardrobeSlot?'selected':'')).join('')}</div>
+      <div class="wardrobe-items">${items.map(item=>{
+       const label=tr(item.zh,item.en);
+       const status=equipped[item.slot]===item.id?tr('已装备','Equipped'):save.owned.includes(item.id)?tr('已拥有','Owned'):`${item.cost} ◌`;
+       return `<button type="button" data-preview="${item.id}" aria-pressed="${item.id===tryOn}" class="${item.id===tryOn?'selected':''}">
+        <img src="${skinSource(item.id)}" alt=""><span>${label}</span><small>${status}</small></button>`;
+      }).join('')}</div>
+      <div class="shop-actions">
+       ${preview&&equipped[wardrobeSlot]!==preview.id?`<button type="button" data-action="equip-skin" ${canEquip?'':'disabled'}>${owned?tr('装备','Equip'):canEquip?tr('购买并装备','Buy & equip'):tr('贝壳不足','Not enough shells')}</button>`:''}
+       ${equipped[wardrobeSlot]?button('remove-skin',tr('卸下此栏','Remove equipped item')):''}
+      </div>
+      <small>${tr('首次通关获得贝壳。搭配只在本机显示。','Earn shells on first clears. Outfits are visible on this device.')}</small>
+     </div>
+    </div>
+   </div>`;
+  }
   else if(next==='settings')html=`<div class="shell-dialog">${button('back',tr('← 返回','← Back'),'shell-back')}<p class="shell-kicker">MAKE YOURSELF AT HOME</p><h2>${tr('轻松一点玩','Play your way')}</h2>${button('sound',audio.muted?tr('音效：关闭','Sound: off'):tr('音效：开启','Sound: on'))}${button('language',getLang()==='en'?'中文':'English')}<div class="controls-sheet"><p>← → / A D　${tr('移动','Move')}</p><p>W / Space / ↑　${tr('跳跃','Jump')}</p><p>1 2 3 / Tab　${tr('切换伙伴，也可点击小鱼','Switch friends, or click a fish')}</p><p>Shift　${tr('冲刺','Dash')}　Esc　${tr('暂停','Pause')}</p></div><small>${tr('进度仅保存在本浏览器；换设备或清除浏览器数据不会同步。','Progress is stored in this browser only; it does not sync between devices.')}<br>${storageOK?'':tr('当前无法保存，请检查浏览器存储权限。','Storage is unavailable; progress cannot be saved.')}</small></div>`;
   else if(next==='credits')html=`<div class="shell-dialog">${back()}<p class="shell-kicker">MADE TOGETHER</p><h2>${tr('感谢每一位伙伴','Made with friends')}</h2><p>${tr('由 sendhome 项目小组共同制作。','Created by the sendhome project team.')}</p><p>${tr('玩法参考 Home Sheep Home；关卡与海底视觉见项目设计记录。代码、音效与文档有 AI 工具辅助。','Inspired by Home Sheep Home. See our repository for level and art records. AI tools assisted code, sound and documentation.')}</p><a href="https://github.com/sd5913/sendhome" target="_blank" rel="noopener">${tr('项目、素材与制作记录 ↗','Project, credits & development log ↗')}</a></div>`;
   if(next==='map'||next==='result')html+='<p class="shell-lan-status" role="status" hidden></p>';
@@ -89,11 +125,28 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
   if(!isCoop())rememberLevel(id);
   go(id);
  }
+ function refreshWardrobe(selector){
+  show('wardrobe',{focus:false});
+  root.querySelector(selector)?.focus({preventScroll:true});
+ }
  root.addEventListener('click',e=>{
   const level=e.target.closest('[data-level]');if(level){navigate(level.dataset.level);return;}
-  const item=e.target.closest('[data-equip]');if(item){if(equip(save,fish,item.dataset.equip)){persist();audio.play('key');show('wardrobe',{focus:false});}return;}
+  const item=e.target.closest('[data-preview]');
+  if(item){
+   tryOn=item.dataset.preview;
+   refreshWardrobe(`[data-preview="${tryOn}"]`);
+   return;
+  }
   const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;audio.play('switch');
-  if(a.startsWith('fish-')){fish=Number(a.slice(-1));show('wardrobe',{focus:false});return;}
+  if(a.startsWith('fish-')){fish=Number(a.slice(-1));tryOn=null;refreshWardrobe(`[data-action="${a}"]`);return;}
+  if(a.startsWith('slot-')){wardrobeSlot=a.slice(5);tryOn=null;refreshWardrobe(`[data-action="${a}"]`);return;}
+  if(a==='equip-skin'){
+   if(equip(save,fish,tryOn)){outfits[fish]=outfitLayers(save.equipped[fish]);persist();audio.play('key');refreshWardrobe(`[data-preview="${tryOn}"]`);}
+   return;
+  }
+  if(a==='remove-skin'){
+   unequip(save,fish,wardrobeSlot);outfits[fish]=outfitLayers(save.equipped[fish]);tryOn=null;persist();refreshWardrobe(`[data-action="slot-${wardrobeSlot}"]`);return;
+  }
   if(a==='continue'){navigate(save.lastLevel||campaign[0].id);return;}
   if(a==='resume'){resume();if(!getState().paused)show('game');return;}
   if(a==='retry'){reset();show('game');return;}
@@ -109,9 +162,9 @@ export function createShell({catalog,current,getLang,getState,isCoop,canChangeLe
   if(a==='lan'){getState().paused=false;show('game');document.getElementById('lan-toggle').click();return;}
   if(a==='back'){show(previous);return;}
   if(a==='settings'){previous=screen;show('settings');return;}
-  if(a==='map'||a==='home'||a==='wardrobe'||a==='credits'){show(a);return;}
+  if(a==='map'||a==='home'||a==='wardrobe'||a==='credits'){tryOn=null;show(a);return;}
  });
- const api={get screen(){return screen;},get cosmetics(){return save.equipped;},show,rememberLevel,
+ const api={get screen(){return screen;},outfit(fish){return outfits[fish];},show,rememberLevel,
   report(message){
    const status=root.querySelector('.shell-lan-status');
    if(status){status.hidden=false;status.textContent=message;}

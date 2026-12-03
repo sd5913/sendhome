@@ -940,6 +940,26 @@ function bakeBackdrop(){
   return layer;
 }
 const backdrop=bakeBackdrop();
+const outfitImages=new Map();
+function drawFishOutfit(f,bounds){
+  const pieces=shell?.outfit(f.id);
+  if(!pieces?.length)return;
+  ctx.save();
+  ctx.translate(bounds.left+bounds.width/2,bounds.top);
+  if(f.facing<0)ctx.scale(-1,1);
+  for(const {id,src,fit:[center,top,width]} of pieces){
+    let art=outfitImages.get(id);
+    if(!art){
+      art=new Image();
+      art.src=src;
+      outfitImages.set(id,art);
+    }
+    if(!art.naturalWidth)continue;
+    const w=width*bounds.width;
+    ctx.drawImage(art,(center-.5)*bounds.width-w/2,top*bounds.height,w,w*art.naturalHeight/art.naturalWidth);
+  }
+  ctx.restore();
+}
 function render(dt=0){
   const active=state.fish[state.selected];
   const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
@@ -1017,14 +1037,7 @@ function render(dt=0){
     }else{
       ctx.fillStyle=f.color;ctx.fillRect(f.x,f.y,f.width,f.height);ctx.strokeStyle='#6c8070';ctx.lineWidth=1.5;ctx.strokeRect(f.x,f.y,f.width,f.height);
     }
-    const cosmetic=shell?.cosmetics[f.id]||'none';
-    if(cosmetic!=='none'){
-      ctx.save();
-      if(cosmetic==='bubble'){ctx.strokeStyle='#c5ffffa0';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,drawn.top+drawn.height*.45,drawn.width*.7,drawn.height*.68,0,0,Math.PI*2);ctx.stroke();}
-      if(cosmetic==='sailor'){const w=Math.max(16,drawn.width*.5);ctx.fillStyle='#fff7df';ctx.beginPath();ctx.ellipse(cx,drawn.top+2,w/2,5,0,Math.PI,0);ctx.fill();ctx.fillStyle='#1b5970';ctx.fillRect(cx-w/2,drawn.top+1,w,4);}
-      if(cosmetic==='coral'){text('✿',cx,drawn.top+7,Math.max(16,drawn.width*.45),'#ffb1ad','center');}
-      ctx.restore();
-    }
+    drawFishOutfit(f,drawn);
     f.drawn=drawn;
     if(f.id===state.selected){ctx.strokeStyle='#ffd75e';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(drawn.left-4,drawn.top-4,drawn.width+8,drawn.height+8,7);ctx.stroke();text('▼',cx,drawn.top-10,14,'#8a6100','center');}
     if(f.arrived)text('✓',cx,drawn.top-14,15,'#2f6b4d','center');

@@ -275,3 +275,54 @@ canvas{width:auto;height:auto;max-width:100%;max-height:calc(100svh - 90px)}
   font-size: 13px;
   text-align: center;
 }
+
+/* The three outfit slots share the same anchors as the game canvas. */
+.wardrobe-shop { padding-top: 62px; }
+.wardrobe-shop-layout {
+  display: grid;
+  grid-template-columns: minmax(165px, .85fr) minmax(0, 1.55fr);
+  gap: 28px;
+  width: min(850px, 100%);
+  margin: 18px auto 0;
+  padding: 20px;
+  border: 2px solid #b28962;
+  border-radius: 24px;
+  background: #fff0d5;
+  color: #513d34;
+}
+.shop-mirror {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 245px;
+  padding: 26px 10px 8px;
+  border: 1px dashed #69a8ac;
+  border-radius: 20px;
+  background: #dff1ea;
+}
+.shop-mirror p { font-size: 13px; margin-bottom: 0; }
+.shop-fish {
+  position: relative;
+  background-size: 500% 100%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 5px 3px #07567430);
+}
+.shop-fish-A { width: 121px; aspect-ratio: 92 / 114; background-image: url('art/fish_A_idle.png'); }
+.shop-fish-B { width: 158px; aspect-ratio: 148 / 124; background-image: url('art/fish_B_idle.png'); }
+.shop-fish-C { width: 161px; aspect-ratio: 172 / 158; background-image: url('art/fish_C_idle.png'); }
+.shop-layer { position: absolute; transform: translateX(-50%); pointer-events: none; }
+.shop-catalog .wardrobe-tabs { flex-wrap: wrap; margin: 0 0 12px; }
+.shop-catalog button { border-color: #a68c75; padding: 7px 12px; }
+.shop-catalog button.selected { background: #d5e9df; border-color: #527f80; }
+.shop-catalog .wardrobe-items { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.shop-catalog .wardrobe-items button { width: 100%; padding: 8px 3px; gap: 4px; }
+.shop-catalog .wardrobe-items img { width: 86%; height: 66px; object-fit: contain; }
+.shop-catalog .wardrobe-items small, .shop-catalog > small { color: #655548; font-size: 11px; }
+.shop-actions { min-height: 48px; margin-top: 10px; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+@media(max-width: 620px) {
+  .wardrobe-shop-layout { grid-template-columns: 1fr; padding: 10px; gap: 14px; }
+  .shop-mirror { min-height: 190px; padding-top: 18px; }
+  .shop-fish { max-width: 122px; }
+  .shop-fish-A { width: 92px; }
+  .shop-catalog .wardrobe-items img { height: 52px; }
+}
