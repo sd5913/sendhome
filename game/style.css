@@ -288,3 +288,75 @@ body[data-screen="home"] .stage { background: #74c7c1; }
   .shop-fish-A { width: 92px; }
   .shop-catalog .wardrobe-items img { height: 52px; }
 }
+
+#mobile-tools { display: none; }
+@media (pointer: coarse), (max-width: 700px), (max-height: 500px) and (max-width: 1050px) {
+  body[data-screen="game"] main {
+    padding: 5px max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
+    padding-top: max(5px, env(safe-area-inset-top));
+  }
+  body[data-screen="game"] header { gap: 3px 8px; margin: 0 0 5px; }
+  body[data-screen="game"] h1 { font-size: 15px; }
+  .header-tools { justify-content: flex-start; min-width: 0; gap: 4px; }
+  .header-tools button { min-height: 40px; padding-inline: 9px; }
+  .header-tools:not(.show-extra) .extra-tool { display: none; }
+  #mobile-tools { display: block; }
+  #mobile-tools[aria-expanded="true"] { background: #dceeea; }
+  body[data-screen="game"] #game {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    touch-action: none;
+  }
+  body[data-screen="game"] .touch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 16px;
+    padding: 6px 8px 8px;
+    background: #0b3043;
+    border: 0;
+  }
+  .touch-fish { grid-column: 1 / -1; justify-content: center; }
+  .touch-fish, .touch-move, .touch-actions { display: flex; gap: 6px; }
+  .touch button {
+    min-height: 48px;
+    padding: 4px 6px;
+    border: 1px solid #6795a6;
+    background: #214c5d;
+    color: #fff;
+    font-weight: 700;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .touch button:active { background: #347a87; }
+  .touch-move button { font-size: 23px; }
+  .touch #jump { background: #f8d382; border-color: #ffe5ac; color: #263644; }
+  .touch #jump:active { background: #ffc858; }
+  .touch-fish button { min-height: 42px; flex: 0 0 48px; }
+  .touch-fish [aria-pressed="true"] { color: #08222f; background: #d7eee3; }
+  .touch-fish button:disabled:not([aria-pressed="true"]) { opacity: .55; }
+  .lan-panel label { flex-wrap: wrap; }
+  .lan-panel input { max-width: 100%; font-size: 16px; }
+  body[data-screen="game"] .stage:fullscreen .touch {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    width: 100%;
+  }
+  body[data-screen="game"] .stage:fullscreen #game {
+    width: auto; max-height: calc(100svh - 114px);
+  }
+}
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-width: 700px), (orientation: landscape) and (max-height: 500px) and (max-width: 1050px) {
+  body[data-screen="game"] header { display: flex; }
+  body[data-screen="game"] .header-tools { justify-content: flex-end; }
+  body[data-screen="game"] .touch {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .touch-fish { grid-column: 2; grid-row: 1; }
+  .touch-move { grid-column: 1; grid-row: 1; }
+  .touch-actions { grid-column: 3; grid-row: 1; }
+  body[data-screen="game"] .stage:fullscreen #game { max-height: calc(100svh - 65px); }
+}

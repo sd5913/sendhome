@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>送小鱼回家 · 关卡 1</title>
 <link rel="stylesheet" href="style.css?v=shared-1">
 </head>
 <body><main>
-<header><div><h1 id="title">送小鱼回家</h1></div><div class="header-tools"><button id="ocean-map" type="button" class="home-map-button">⌁ 海图 / Map</button><span id="shell-clock" class="shell-time">00:00</span><label class="brief" hidden><span data-i18n="picker.label">选择关卡</span> <select id="level-picker" aria-label="选择关卡"></select></label><button id="sound" type="button" aria-pressed="true" aria-label="切换游戏音效">音效：开</button><button id="pause" type="button">暂停</button><button id="reset" type="button" data-i18n="action.reset">重新开始</button><button id="lan-toggle" type="button" data-i18n="lan.toggle">局域网联机</button><button id="lang" type="button" aria-label="切换语言 / Switch language" data-i18n-aria="lang.label">EN</button><button id="fullscreen" type="button" aria-pressed="false">全屏</button></div></header>
+<header><div><h1 id="title">送小鱼回家</h1></div><div class="header-tools" id="game-tools"><button id="ocean-map" type="button" class="home-map-button">⌁ 海图 / Map</button><span id="shell-clock" class="shell-time">00:00</span><label class="brief" hidden><span data-i18n="picker.label">选择关卡</span> <select id="level-picker" aria-label="选择关卡"></select></label><button id="sound" class="extra-tool" type="button" aria-pressed="true" aria-label="切换游戏音效">音效：开</button><button id="pause" type="button">暂停</button><button id="reset" class="extra-tool" type="button" data-i18n="action.reset">重新开始</button><button id="lan-toggle" class="extra-tool" type="button" data-i18n="lan.toggle">局域网联机</button><button id="lang" class="extra-tool" type="button" aria-label="切换语言 / Switch language" data-i18n-aria="lang.label">EN</button><button id="fullscreen" class="extra-tool" type="button" aria-pressed="false">全屏</button><button id="mobile-tools" type="button" aria-expanded="false" aria-controls="game-tools" data-i18n="touch.more">更多</button></div></header>
 <section id="lan-panel" class="lan-panel" hidden aria-label="局域网联机">
   <strong data-i18n="lan.title">局域网房间</strong>
   <span class="lan-instructions" data-i18n="lan.instructions">所有人打开同一个游戏地址；加入者只需输入房主给的密码，角色自动分配。</span>
@@ -16,7 +16,21 @@
   <button id="lan-join" type="button" data-i18n="lan.join">输入密码加入</button>
   <span id="lan-status" class="lan-status" role="status" aria-live="polite">未联机</span>
 </section>
-<div class="layout"><section class="stage" aria-label="游戏区域"><div class="canvas-box"><canvas id="game" width="1152" height="792" tabindex="0" aria-label="横版合作解谜游戏，使用方向键移动和空格跳跃，点击小鱼可切换角色"></canvas><div class="done-overlay" id="level-done" hidden><button id="next-level" type="button">下一关</button><span class="done-note" id="done-note"></span></div><button id="lang-fullscreen" class="fs-lang" type="button" aria-label="切换语言 / Switch language">EN</button><button id="exit-fullscreen" class="fs-exit" type="button">退出全屏</button></div><p id="message" class="sr-only" role="status" aria-live="polite"></p><div class="touch" aria-label="触屏操作"><button data-hold="left" aria-label="向左" data-i18n-aria="touch.left">←</button><button data-hold="right" aria-label="向右" data-i18n-aria="touch.right">→</button><button id="jump" data-i18n="touch.jump">跳跃 ↑</button><button data-hold="dash" data-i18n="touch.dash">冲刺</button></div></section>
+<div class="layout"><section class="stage" aria-label="游戏区域"><div class="canvas-box"><canvas id="game" width="1152" height="792" tabindex="0" aria-label="横版合作解谜游戏，使用方向键移动和空格跳跃，点击小鱼可切换角色"></canvas><div class="done-overlay" id="level-done" hidden><button id="next-level" type="button">下一关</button><span class="done-note" id="done-note"></span></div><button id="lang-fullscreen" class="fs-lang" type="button" aria-label="切换语言 / Switch language">EN</button><button id="exit-fullscreen" class="fs-exit" type="button">退出全屏</button></div><p id="message" class="sr-only" role="status" aria-live="polite"></p><div class="touch" role="group" aria-label="触屏操作" data-i18n-aria="touch.controls">
+  <div class="touch-fish" role="group" aria-label="切换伙伴" data-i18n-aria="touch.fish">
+    <button type="button" data-select-fish="0" aria-pressed="true">A</button>
+    <button type="button" data-select-fish="1" aria-pressed="false">B</button>
+    <button type="button" data-select-fish="2" aria-pressed="false">C</button>
+  </div>
+  <div class="touch-move">
+    <button type="button" data-hold="left" aria-label="向左" data-i18n-aria="touch.left">←</button>
+    <button type="button" data-hold="right" aria-label="向右" data-i18n-aria="touch.right">→</button>
+  </div>
+  <div class="touch-actions">
+    <button type="button" data-hold="dash" data-i18n="touch.dash">冲刺</button>
+    <button type="button" id="jump" data-i18n="touch.jump">跳跃 ↑</button>
+  </div>
+</div></section>
 </div>
 
 </main><script type="module" src="app.mjs?v=shared-1"></script></body></html>

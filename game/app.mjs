@@ -129,9 +129,27 @@ let lanVisualFrom=null;
 let lanVisualTo=null;
 let lanVisualStart=0;
 let cameraX=0, cameraY=0, cameraReady=false;
-const keys=new Set(), touch={left:false,right:false,dash:false};
-function select(i){if(lanSession&&i!==lanRole)return;if(state.selected!==i)audio.play('switch');state.selected=i;jump=false;}
-function reset(){shell?.reset();if(lanSession&&!lanHost){resetStart=null;postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'reset'});return;}state=createState(LEVEL);keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;accumulator=0;cameraReady=false;}
+const keys=new Set();
+const touch={left:new Set(),right:new Set(),dash:new Set()};
+function clearTouch(){for(const pointers of Object.values(touch))pointers.clear();}
+const touchFish=[...document.querySelectorAll('[data-select-fish]')];
+function updateTouchFish(){
+  for(const [i,button] of touchFish.entries()){
+    const selected=String(i===state.selected);
+    if(button.getAttribute('aria-pressed')!==selected)button.setAttribute('aria-pressed',selected);
+    const disabled=!!lanSession&&i!==lanRole;
+    if(button.disabled!==disabled)button.disabled=disabled;
+  }
+}
+for(const [i,button] of touchFish.entries())button.onclick=()=>select(i);
+const mobileTools=document.getElementById('mobile-tools');
+function showMobileTools(open){
+  document.getElementById('game-tools').classList.toggle('show-extra',open);
+  mobileTools.setAttribute('aria-expanded',String(open));
+}
+mobileTools.onclick=()=>showMobileTools(mobileTools.getAttribute('aria-expanded')!=='true');
+function select(i){if(lanSession&&i!==lanRole)return;if(state.selected!==i)audio.play('switch');state.selected=i;jump=false;updateTouchFish();}
+function reset(){shell?.reset();if(lanSession&&!lanHost){resetStart=null;postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'reset'});return;}state=createState(LEVEL);keys.clear();clearTouch();jump=false;resetStart=null;accumulator=0;cameraReady=false;}
 
 const lanPanel=document.getElementById('lan-panel');
 const lanToggle=document.getElementById('lan-toggle');
@@ -363,10 +381,10 @@ setInterval(()=>{
 
 function localInput(){
   return {
-    axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)
-      -Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),
+    axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right.size>0)
+      -Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left.size>0),
     jump,
-    dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash
+    dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash.size>0
   };
 }
 function sendGuestInput(now){
@@ -402,12 +420,29 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR')resetStart=performance.now();
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyR')resetStart=null;});
-window.addEventListener('blur',()=>{keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;if(!lanSession)state.paused=true;});
-for(const b of document.querySelectorAll('[data-hold]')){
-  b.onpointerdown=e=>{e.preventDefault();touch[b.dataset.hold]=true;b.setPointerCapture(e.pointerId);};
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>touch[b.dataset.hold]=false);
+window.addEventListener('blur',()=>{keys.clear();clearTouch();jump=false;resetStart=null;if(!lanSession)state.paused=true;});
+for(const button of document.querySelectorAll('[data-hold]')){
+  const pointers=touch[button.dataset.hold];
+  button.onpointerdown=event=>{
+    if(event.button!==0)return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    pointers.add(event.pointerId);
+  };
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    button.addEventListener(name,event=>pointers.delete(event.pointerId));
+  }
 }
-document.getElementById('jump').onpointerdown=e=>{e.preventDefault();if(!state.paused)jump=true;};
+const jumpButton=document.getElementById('jump');
+jumpButton.onpointerdown=event=>{
+  if(event.button!==0)return;
+  event.preventDefault();
+  if(!state.paused)jump=true;
+};
+jumpButton.onclick=event=>{if(event.detail===0&&!state.paused)jump=true;};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){keys.clear();clearTouch();jump=false;}
+});
 // Click a fish on the canvas to take control of it (1/2/3 and Tab still work).
 canvas.addEventListener('pointerdown',e=>{
   if(e.button!==undefined && e.button!==0)return;
@@ -428,6 +463,7 @@ canvas.addEventListener('pointerdown',e=>{
 function text(s,x,y,size=16,color='#536b70',align='left'){ctx.fillStyle=color;ctx.font=`${size}px system-ui`;ctx.textAlign=align;ctx.fillText(s,x,y);}
 // Warm ink on a little torn-edge paper tag. Keep high contrast over bright art.
 function chip(s,x,y,size=13,color='#23414d',align='left'){
+  if(mobileViewport.matches&&(x<cameraX-32||x>cameraX+canvas.width+32))return;
   ctx.save();
   ctx.font=`${size}px system-ui`;ctx.textAlign=align;
   const w=ctx.measureText(s).width,pad=8,left=align==='center'?x-w/2-pad:align==='right'?x-w-pad:x-pad;
@@ -939,7 +975,28 @@ function bakeBackdrop(){
   drawTideBlooms(ctx);
   return layer;
 }
-const backdrop=bakeBackdrop();
+let backdrop=bakeBackdrop();
+const mobileViewport=matchMedia('(pointer: coarse), (max-width: 700px), (max-height: 500px) and (max-width: 1050px)');
+function fitGameCamera(){
+  const width=window.innerWidth;
+  const height=window.innerHeight;
+  const landscape=width>height;
+  const compact=mobileViewport.matches;
+  const availableHeight=Math.max(180,height-(landscape?112:206));
+  const availableWidth=Math.min(1500,width)-(landscape?20:12);
+  const viewWidth=compact?Math.min(LEVEL.width,landscape?920:600):Math.min(1152,LEVEL.width);
+  const viewHeight=compact
+    ?Math.min(LEVEL.height,Math.round(viewWidth*availableHeight/Math.max(availableWidth,1)))
+    :Math.min(792,LEVEL.height);
+  if(canvas.width===viewWidth&&canvas.height===viewHeight)return;
+  canvas.width=viewWidth;
+  canvas.height=viewHeight;
+  backdrop=bakeBackdrop();
+  cameraReady=false;
+}
+fitGameCamera();
+window.addEventListener('resize',fitGameCamera);
+mobileViewport.addEventListener('change',fitGameCamera);
 const outfitImages=new Map();
 function drawFishOutfit(f,bounds){
   const pieces=shell?.outfit(f.id);
@@ -1046,6 +1103,7 @@ function render(dt=0){
   for(const p of state.plates)if(stepButtons.has(p.id))drawPlate(p,true);
   ctx.restore();
   shell?.sync();
+  updateTouchFish();
   const message=document.getElementById('message');const shown=translateMessage(state.message,LEVEL);if(message.textContent!==shown)message.textContent=shown;
   document.getElementById('pause').textContent=t(state.paused?'action.resume':'action.pause');
   const clock=document.getElementById('shell-clock');if(clock)clock.textContent=String(Math.floor(state.elapsed/60)).padStart(2,'0')+':'+String(Math.floor(state.elapsed)%60).padStart(2,'0');
@@ -1056,6 +1114,7 @@ function applyLanguage(){
   document.getElementById('lan-join-password').placeholder=t('lan.joinPlaceholder');
   document.getElementById('lan-toggle').textContent=lanSession?t('lan.inRoom',{fish:fishName(lanRole)}):t('lan.toggle');
   if(!lanSession)document.getElementById('lan-status').textContent=t('lan.notConnected');
+  for(const [i,button] of touchFish.entries())button.setAttribute('aria-label',fishName(i));
   document.documentElement.lang=getLang()==='en'?'en':'zh-CN';
   document.getElementById('title').textContent=levelText(LEVEL,'title');
 
@@ -1119,9 +1178,9 @@ function frame(t){
 }
 shell=createShell({catalog,current:LEVEL,getLang,getState:()=>state,isCoop:()=>!!lanSession,canChangeLevel:()=>!lanSession||lanHost,reset,
   resume:()=>document.getElementById('pause').click(),
-  onScreen:(next,previous)=>{if(next==='game')return;keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;if(previous==='game'&&next!=='result'&&!state.paused){if(lanSession&&!lanHost)postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'pause'});else state.paused=true;}},
+  onScreen:(next,previous)=>{if(next==='game')return;showMobileTools(false);keys.clear();clearTouch();jump=false;resetStart=null;if(previous==='game'&&next!=='result'&&!state.paused){if(lanSession&&!lanHost)postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'pause'});else state.paused=true;}},
   go:changeLevel,audio,toggleLanguage});
-document.getElementById('ocean-map').onclick=()=>{keys.clear();touch.left=touch.right=touch.dash=false;shell.show('map');};
+document.getElementById('ocean-map').onclick=()=>{keys.clear();clearTouch();shell.show('map');};
 let savedRoom;
 try{savedRoom=JSON.parse(sessionStorage.getItem(lanStorageKey));}catch{}
 if(savedRoom?.roomId&&savedRoom?.token){
