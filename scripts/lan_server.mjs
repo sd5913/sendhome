@@ -11,6 +11,7 @@ const MAX_BODY_BYTES=128*1024;
 const ROOM_TTL=6*60*60*1000;
 const MEMBER_TIMEOUT=15000;
 const INPUT_TIMEOUT=1000;
+const JUMP_BUFFER=200;
 
 function send(res,status,body,type='application/json; charset=utf-8'){
   const data=Buffer.isBuffer(body)||typeof body==='string'?body:JSON.stringify(body);
@@ -123,7 +124,9 @@ export function createLanServer(){
         if(req.method==='POST'&&url.pathname==='/api/rooms/input'){
           const data=await readJson(req),input=data.input||{};
           if(!freshRound())return stale();
-          room.inputs[role]={axis:Math.max(-1,Math.min(1,Number(input.axis)||0)),jump:!!input.jump,dash:!!input.dash,at:Date.now()};
+          const now=Date.now();
+          const previousJump=room.inputs[role]?.jumpAt??-Infinity;
+          room.inputs[role]={jumpAt:input.jump?now:previousJump,axis:Math.max(-1,Math.min(1,Number(input.axis)||0)),dash:!!input.dash,at:now};
           return send(res,200,{ok:true});
         }
         if(req.method==='POST'&&url.pathname==='/api/rooms/snapshot'){
@@ -132,7 +135,7 @@ export function createLanServer(){
           if(!freshRound())return stale();
           room.snapshot=snapshot;room.updated=Date.now();
           broadcastRoom(room);
-          return send(res,200,{ok:true});
+          return send(res,200,{ok:true,...(url.searchParams.has('controls')?hostControls(room):{})});
         }
         if(req.method==='POST'&&url.pathname==='/api/rooms/action'){
           const data=await readJson(req);
@@ -142,10 +145,8 @@ export function createLanServer(){
           return send(res,200,{ok:true});
         }
         if(req.method==='GET'&&url.pathname==='/api/rooms/state'){
-          const inputs=room.inputs.map(input=>input&&Date.now()-input.at<INPUT_TIMEOUT?input:{axis:0,jump:false,dash:false,at:0});
-          const action=role===0&&freshRound()?room.action:null;
-          if(role===0&&freshRound())room.action=null;
-          return send(res,200,{...roomUpdate(room),snapshot:null,inputs,action});
+          const controls=role===0&&freshRound()?hostControls(room):{};
+          return send(res,200,{...roomUpdate(room),snapshot:null,...controls});
         }
       }
       let pathname=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).replace(/^\/+/,'');
@@ -165,6 +166,20 @@ export function createLanServer(){
   },60*60*1000);
   cleanup.unref();
   return server;
+}
+
+// Deliver a jump once, even when a release packet arrives before the next host tick.
+function hostControls(room){
+  const now=Date.now();
+  const inputs=room.inputs.map(input=>{
+    if(!input||now-input.at>=INPUT_TIMEOUT)return {axis:0,jump:false,dash:false,at:0};
+    const jump=now-input.jumpAt<JUMP_BUFFER;
+    input.jumpAt=-Infinity;
+    return {axis:input.axis,jump,dash:input.dash,at:input.at};
+  });
+  const action=room.action;
+  room.action=null;
+  return {inputs,action,players:room.members.map(Boolean)};
 }
 
 function roomUpdate(room){

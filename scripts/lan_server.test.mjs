@@ -69,6 +69,17 @@ test('LAN rooms authenticate players and keep their roles across level changes',
   assert.equal(moved.body.round,1);
   const switchEvent=await reader.read();
   assert.match(new TextDecoder().decode(switchEvent.value),/"levelId":"level-2","round":1,"snapshot":null/);
+  const guestToken=playerB.body.token;
+  assert.equal((await post(roomPath('input',1),{input:{axis:1,jump:true}},guestToken)).status,200);
+  assert.equal((await post(roomPath('input',1),{input:{axis:0}},guestToken)).status,200);
+  assert.equal((await post(roomPath('action',1),{type:'pause'},guestToken)).status,200);
+  const combined=await post(roomPath('snapshot',1)+'&controls=1',{fish:[{x:42}]},hostToken);
+  assert.equal(combined.body.inputs[inputRole].axis,0);
+  assert.equal(combined.body.inputs[inputRole].jump,true);
+  assert.equal(combined.body.action.type,'pause');
+  const afterConsumption=await post(roomPath('snapshot',1)+'&controls=1',{fish:[{x:42}]},hostToken);
+  assert.equal(afterConsumption.body.inputs[inputRole].jump,false);
+  assert.equal(afterConsumption.body.action,null);
   await reader.cancel();
 
   const get=(action,round,token)=>fetch(base+roomPath(action,round),{headers:{Authorization:`Bearer ${token}`}});

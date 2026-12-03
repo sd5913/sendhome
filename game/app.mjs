@@ -115,8 +115,14 @@ let lanRole=0;
 let lanHost=false;
 let lanRemoteInputs=[null,null,null];
 let lanLastInputPost=0;
-let lanLastSnapshotPost=0;
-let lanPolling=false;
+let lanLastSnapshotPost=-Infinity;
+let lanLastControlRequest=-Infinity;
+let lanLastControlResponse=-Infinity;
+let lanCombinedSync=false;
+let lanLastInput=null;
+let lanLastBroadcast=null;
+let lanLastVisualPacket=null;
+let lanVisualDuration=60;
 let lanInputInFlight=false;
 let lanSnapshotInFlight=false;
 let lanVisualFrom=null;
@@ -244,7 +250,7 @@ function createLanSnapshot(){
 }
 function applyLanInterpolation(now){
   if(!lanSession||lanHost||!lanVisualFrom||!lanVisualTo)return;
-  const progress=Math.max(0,Math.min(1,(now-lanVisualStart)/75));
+  const progress=Math.max(0,Math.min(1,(now-lanVisualStart)/lanVisualDuration));
   for(const [key,targets] of Object.entries(lanVisualTo)){
     const objects=state[key]||[];
     const sources=lanVisualFrom[key]||[];
@@ -258,16 +264,23 @@ function applyLanInterpolation(now){
 }
 function updateLanState(data){
   if(followRoom(data))return true;
-  if(data.snapshot){
+  if(data.snapshot&&data.updated!==lanLastVisualPacket?.updated){
     const now=performance.now();
     applyLanInterpolation(now);
     lanVisualFrom=captureLanPositions(state);
     const snapshot=data.snapshot;
+    const stateBeforeElapsed=state.elapsed;
     if(lanVisualTo&&shell?.screen==='game')for(const event of syncedSoundEvents(audioSnapshot(state),snapshot))audio.play(event);
     snapshot.level=LEVEL;
     snapshot.selected=lanRole;
     state=snapshot;
     lanVisualTo=captureLanPositions(state);
+    if(lanLastVisualPacket&&snapshot.elapsed>stateBeforeElapsed){
+      // Smooth at the arrival cadence, with a bounded delay on jittery Wi-Fi.
+      const gap=Math.max(45,Math.min(100,now-lanLastVisualPacket.at));
+      lanVisualDuration=lanVisualDuration*.75+gap*.25;
+    }
+    lanLastVisualPacket={at:now,updated:data.updated};
     lanVisualStart=now;
   }
   setLanStatus(t('lan.roomStatus',{n:data.players.filter(Boolean).length}));
@@ -307,21 +320,68 @@ async function receiveLanEvents(){
     }
   }
 }
-setInterval(async()=>{
-  if(!lanSession||!lanHost||lanPolling||lanSwitching||lanNavigating)return;
-  lanPolling=true;
+function readHostControls(data){
+  if(!data||lanSwitching||lanNavigating)return;
+  if(data.levelId&&followRoom(data))return;
+  if(data.inputs){
+    lanLastControlResponse=performance.now();
+    // Retain a jump if the next response arrived before the browser stepped.
+    lanRemoteInputs=data.inputs.map((input,role)=>{
+      const pending=lanRemoteInputs[role]?.jump;
+      if(input&&pending)input.jump=true;
+      return input;
+    });
+  }
+  if(data.action?.type==='reset')reset();
+  if(data.action?.type==='pause'){state.paused=!state.paused;jump=false;}
+  if(data.players)setLanStatus(t('lan.roomStatus',{n:data.players.filter(Boolean).length}));
+}
+async function syncHost(now,{publish=false}={}){
+  if(lanSnapshotInFlight)return;
+  lanSnapshotInFlight=true;
+  lanLastControlRequest=now;
   try{
-    const data=await lanRequest(roomPath('state'),{method:'GET'});
-    if(lanSwitching||followRoom(data))return;
-    lanRemoteInputs=data.inputs||lanRemoteInputs;
-    if(lanHost&&data.action){
-      if(data.action.type==='reset')reset();
-      if(data.action.type==='pause'){state.paused=!state.paused;jump=false;}
+    if(publish){
+      lanLastSnapshotPost=now;
+      lanLastBroadcast={state,paused:state.paused,completed:state.completed};
+      const data=await lanRequest(roomPath('snapshot')+'&controls=1',{data:createLanSnapshot()});
+      lanCombinedSync=Array.isArray(data.inputs);
+      readHostControls(data);
+    }else{
+      readHostControls(await lanRequest(roomPath('state'),{method:'GET'}));
     }
-    setLanStatus(t('lan.roomStatus',{n:data.players.filter(Boolean).length}));
-  }catch(error){setLanStatus(t('lan.disconnected',{error:error.message}));}
-  finally{lanPolling=false;}
+  }catch(error){
+    setLanStatus(t('lan.disconnected',{error:error.message}));
+  }finally{lanSnapshotInFlight=false;}
+}
+// Keep polling quiet rooms for retry/resume. Active rooms piggyback controls.
+setInterval(()=>{
+  if(!lanSession||!lanHost||lanSwitching||lanNavigating)return;
+  const now=performance.now();
+  if(now-lanLastControlRequest>=(lanCombinedSync?125:50))syncHost(now);
 },50);
+
+function localInput(){
+  return {
+    axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)
+      -Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),
+    jump,
+    dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash
+  };
+}
+function sendGuestInput(now){
+  if(lanInputInFlight)return;
+  const input=localInput();
+  if(!input.jump&&input.axis===lanLastInput?.axis&&input.dash===lanLastInput?.dash
+    &&now-lanLastInputPost<300)return;
+  lanInputInFlight=true;
+  lanLastInputPost=now;
+  lanLastInput=input;
+  jump=false;
+  postLan(roomPath('input'),{input}).then(result=>{
+    if(!result)lanLastInput=null;
+  }).finally(()=>{lanInputInFlight=false;});
+}
 document.getElementById('reset').onclick=reset;
 document.getElementById('pause').onclick=()=>{if(lanSession&&!lanHost){postLan(`/api/rooms/action?roomId=${encodeURIComponent(lanSession.roomId)}`,{type:'pause'});return;}state.paused=!state.paused;jump=false;};
 const controls=['KeyA','KeyD','KeyW','ArrowLeft','ArrowRight','ArrowUp','Space','Tab','Escape','KeyR','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight'];
@@ -342,7 +402,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR')resetStart=performance.now();
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyR')resetStart=null;});
-window.addEventListener('blur',()=>{keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;if(!lanSession||lanHost)state.paused=true;});
+window.addEventListener('blur',()=>{keys.clear();touch.left=touch.right=touch.dash=false;jump=false;resetStart=null;if(!lanSession)state.paused=true;});
 for(const b of document.querySelectorAll('[data-hold]')){
   b.onpointerdown=e=>{e.preventDefault();touch[b.dataset.hold]=true;b.setPointerCapture(e.pointerId);};
   for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>touch[b.dataset.hold]=false);
@@ -384,7 +444,7 @@ function chip(s,x,y,size=13,color='#23414d',align='left'){
 }
 // Original tide-bloom shapes in the far water, static and lower contrast than props.
 const tideBlooms=[[.13,.23,23,.3,6,'#b2ebe0'],[.37,.12,15,.7,5,'#ffe3b2'],[.63,.24,34,.13,5,'#8de1db'],[.88,.14,26,.55,6,'#b1ecde']];
-function drawTideBlooms(){
+function drawTideBlooms(ctx){
   ctx.save();ctx.globalAlpha=.27;ctx.lineCap='round';
   for(const [x,y,r,rotation,petals,ink] of tideBlooms){
     ctx.save();ctx.translate(canvas.width*x,canvas.height*y);ctx.rotate(rotation);
@@ -862,6 +922,24 @@ function drawGoal(g){
   ctx.restore();
   chip(t('goal.count',{n:state.fish.filter(f=>f.arrived).length}),mx,g.y-12,14,'#26554e','center');
 }
+function bakeBackdrop(){
+  const layer=document.createElement('canvas');
+  layer.width=canvas.width;layer.height=canvas.height;
+  const ctx=layer.getContext('2d');
+  const sky=ctx.createLinearGradient(0,0,0,canvas.height);
+  sky.addColorStop(0,'#d9f4fb');sky.addColorStop(0.55,'#a3def1');sky.addColorStop(1,'#74c3e2');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,canvas.width,canvas.height);
+  // Shared cover background: preserve aspect ratio, center-crop without stretching.
+  // Background artwork is decorative; collision geometry still comes from level data.
+  if(art.background){
+    const img=art.background,scale=Math.max(canvas.width/img.width,canvas.height/img.height);
+    const width=img.width*scale,height=img.height*scale;
+    ctx.drawImage(img,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+  }
+  drawTideBlooms(ctx);
+  return layer;
+}
+const backdrop=bakeBackdrop();
 function render(dt=0){
   const active=state.fish[state.selected];
   const targetX=Math.max(0,Math.min(LEVEL.width-canvas.width,camOffset+active.x+active.width/2-canvas.width*0.42));
@@ -873,17 +951,7 @@ function render(dt=0){
     cameraX+=(targetX-cameraX)*k;
     cameraY+=(targetY-cameraY)*k;
   }
-  const sky=ctx.createLinearGradient(0,0,0,canvas.height);
-  sky.addColorStop(0,'#d9f4fb');sky.addColorStop(0.55,'#a3def1');sky.addColorStop(1,'#74c3e2');
-  ctx.fillStyle=sky;ctx.fillRect(0,0,canvas.width,canvas.height);
-  // Shared cover background: preserve aspect ratio, center-crop without stretching.
-  // Background artwork is decorative; collision geometry still comes from level data.
-  if(art.background){
-    const img=art.background,scale=Math.max(canvas.width/img.width,canvas.height/img.height);
-    const width=img.width*scale,height=img.height*scale;
-    ctx.drawImage(img,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
-  }
-  drawTideBlooms();
+  ctx.drawImage(backdrop,0,0);
   ctx.save();ctx.translate(-cameraX,-cameraY);
   if(terrainLayer)ctx.drawImage(terrainLayer,0,0);
   else for(const p of LEVEL.platforms){
@@ -996,47 +1064,44 @@ function frame(t){
   const dt=last?Math.min((t-last)/1000,0.1):0;last=t;
   if(lanSwitching||lanNavigating){requestAnimationFrame(frame);return;}
   if(resetStart!==null && t-resetStart>=700)reset();
-  if(shell.screen!=='game'){
+  const playing=shell.screen==='game';
+  if(!playing||(lanSession&&!lanHost)){
     accumulator=0;
-    if(lanSession&&lanHost&&t-lanLastSnapshotPost>100&&!lanSnapshotInFlight){
-      lanLastSnapshotPost=t;lanSnapshotInFlight=true;
-      postLan(`/api/rooms/snapshot?roomId=${encodeURIComponent(lanSession.roomId)}`,createLanSnapshot()).finally(()=>{lanSnapshotInFlight=false;});
-    }
-    applyLanInterpolation(t);render(dt);requestAnimationFrame(frame);return;
-  }
-  accumulator=Math.min(accumulator+dt,0.05);
-  if(lanSession&&!lanHost){
-    accumulator=0;
-    if(t-lanLastInputPost>50&&!lanInputInFlight){
-      lanLastInputPost=t;
-      lanInputInFlight=true;
-      postLan(`/api/rooms/input?roomId=${encodeURIComponent(lanSession.roomId)}`,{input:{axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash}}).finally(()=>{lanInputInFlight=false;});
-      jump=false;
-    }
+    if(lanSession&&!lanHost)sendGuestInput(t);
   }else{
+    accumulator=Math.min(accumulator+dt,0.05);
     while(accumulator>=1/120){
       const before=audioSnapshot(state);
       if(lanSession&&lanHost){
+        const inputsFresh=t-lanLastControlResponse<1000;
         for(let role=0;role<3;role++){
-          let input=lanRemoteInputs[role];
-          if(role===lanRole)input={axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash};
-          if(!input)input={axis:0,jump:false,dash:false};
+          const remote=inputsFresh?lanRemoteInputs[role]:null;
+          const input=role===lanRole?localInput():remote||{axis:0,jump:false,dash:false};
           state.selected=role;
-          step(state,{axis:input.axis,jump:input.jump,dash:input.dash},1/360,{movementScale:3,preserveVelocity:true});
+          step(state,input,1/360,{movementScale:3,preserveVelocity:true});
+          if(remote)remote.jump=false;
         }
         state.selected=lanRole;
-        if(t-lanLastSnapshotPost>50&&!lanSnapshotInFlight){
-          lanLastSnapshotPost=t;
-          lanSnapshotInFlight=true;
-          postLan(`/api/rooms/snapshot?roomId=${encodeURIComponent(lanSession.roomId)}`,createLanSnapshot()).finally(()=>{lanSnapshotInFlight=false;});
-        }
       }else{
-        step(state,{axis:Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.right)-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.left),jump,dash:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.dash},1/120);
+        step(state,localInput(),1/120);
       }
-      for(const event of soundEvents(before,state))audio.play(event);jump=false;accumulator-=1/120;
+      for(const event of soundEvents(before,state))audio.play(event);
+      jump=false;
+      accumulator-=1/120;
     }
   }
+  if(lanSession&&lanHost){
+    const changed=lanLastBroadcast?.state!==state||lanLastBroadcast.paused!==state.paused
+      ||lanLastBroadcast.completed!==state.completed;
+    const interval=playing&&!state.paused&&!state.completed?50:750;
+    if(changed||t-lanLastSnapshotPost>=interval)syncHost(t,{publish:true});
+  }
   applyLanInterpolation(t);
+  if(!playing){
+    shell.sync();
+    requestAnimationFrame(frame);
+    return;
+  }
   render(dt);requestAnimationFrame(frame);
 }
 shell=createShell({catalog,current:LEVEL,getLang,getState:()=>state,isCoop:()=>!!lanSession,canChangeLevel:()=>!lanSession||lanHost,reset,
